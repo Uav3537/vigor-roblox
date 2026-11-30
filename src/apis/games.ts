@@ -753,7 +753,7 @@ export class RobloxGamesApi<L = unknown> {
         const { headshots, ...page } = query
         const res = await cachedByViewer(this.config, viewer => ({ service: "games", method: "getPrivateServers", viewer, placeId, query: page }), this.ttl("getPrivateServers"), () => {
             const params: Record<string, string | boolean> = {}
-            if (page.cursor) params.exclusiveStartKeyCursor = page.cursor
+            if (page.cursor) params.cursor = page.cursor
             if (page.excludeFriendServers !== undefined) params.excludeFriendServers = page.excludeFriendServers
             return this.http()
                 .path("append", "v1", "games", placeId, "private-servers")
