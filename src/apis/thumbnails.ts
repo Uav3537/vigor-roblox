@@ -9,6 +9,7 @@ import {
     RobloxThumbnailsResponseSchema,
     RobloxUniverseThumbnailsResponseSchema,
     type RobloxThumbnail,
+    type RobloxThumbnailGetOptions,
     type RobloxThumbnailTargetIdOf,
     type RobloxThumbnailTarget,
     type RobloxThumbnailType,
@@ -226,6 +227,8 @@ const gameThumbnailsRoute: RobloxBatchRoute<GameThumbnailsTarget, RobloxUniverse
 /** thumbnails.roblox.com */
 export class RobloxThumbnailsApi {
     private readonly batcher
+    /** Pending을 다시 묻지 않는 쪽 (`waitPending: false`). 한도는 config 단위라 `batcher`와 같이 쓴다. */
+    private readonly noWaitBatcher
     private readonly gameThumbnails
 
     constructor(private readonly config: RobloxConfig) {
@@ -233,6 +236,7 @@ export class RobloxThumbnailsApi {
         this.batcher = new RobloxBatcher(config, ORIGIN, ROUTES, {
             again: (result, tries) => result.state === "Pending" && tries < PENDING_RETRIES ? (tries + 1) * PENDING_DELAY : null,
         })
+        this.noWaitBatcher = new RobloxBatcher(config, ORIGIN, ROUTES)
     }
 
     private ttl(method: RobloxThumbnailsCacheable) {
@@ -242,23 +246,24 @@ export class RobloxThumbnailsApi {
     /**
      * 썸네일들. 결과는 입력과 같은 순서이고, 타입이 섞여도 된다. 하나만 필요하면 원소 하나짜리 배열을 넣는다.
      * 엔드포인트는 대상과 남은 한도를 보고 라이브러리가 고른다. 같은 틱에 들어온 호출은 모아서 보내고,
-     * Pending이면 잠시 기다렸다 다시 묻는다. 없는 id는 `state: "Error"`로 돌아온다.
+     * Pending이면 잠시 기다렸다 다시 묻는다 (`waitPending: false`면 Pending 그대로 바로 돌려준다). 없는 id는 `state: "Error"`로 돌아온다.
      * 요청이 실패한 대상이 있으면 `RobloxError`(`PARTIAL`)를 던진다 (`results`에는 받은 것만 있어 순서가 입력과 어긋난다).
      */
-    async get<T extends RobloxThumbnailTarget>(targets: readonly T[]): Promise<RobloxThumbnail<RobloxThumbnailTargetIdOf<T>>[]> {
-        const { values, errors } = await settle(targets, t => this.load(t))
+    async get<T extends RobloxThumbnailTarget>(targets: readonly T[], opts: RobloxThumbnailGetOptions = {}): Promise<RobloxThumbnail<RobloxThumbnailTargetIdOf<T>>[]> {
+        const { values, errors } = await settle(targets, t => this.load(t, opts))
         return finish(found(values), errors) as RobloxThumbnail<RobloxThumbnailTargetIdOf<T>>[]
     }
 
     /** `get`과 같지만 던지지 않는다. `values`는 입력과 같은 자리이고 요청이 실패한 대상은 null이며, 그 에러는 `errors`에 있다 */
-    async getSettled<T extends RobloxThumbnailTarget>(targets: readonly T[]): Promise<{ values: (RobloxThumbnail<RobloxThumbnailTargetIdOf<T>> | null)[], errors: RobloxItemError<T>[] }> {
-        return settle(targets, t => this.load(t) as Promise<RobloxThumbnail<RobloxThumbnailTargetIdOf<T>>>)
+    async getSettled<T extends RobloxThumbnailTarget>(targets: readonly T[], opts: RobloxThumbnailGetOptions = {}): Promise<{ values: (RobloxThumbnail<RobloxThumbnailTargetIdOf<T>> | null)[], errors: RobloxItemError<T>[] }> {
+        return settle(targets, t => this.load(t, opts) as Promise<RobloxThumbnail<RobloxThumbnailTargetIdOf<T>>>)
     }
 
-    private load(target: RobloxThumbnailTarget): Promise<RobloxThumbnail> {
+    private load(target: RobloxThumbnailTarget, { waitPending = true }: RobloxThumbnailGetOptions = {}): Promise<RobloxThumbnail> {
         const normalized = normalize(target)
         const key = keyOf(normalized)
-        const run = () => this.batcher.load(key, normalized)
+        const batcher = waitPending ? this.batcher : this.noWaitBatcher
+        const run = () => batcher.load(key, normalized)
         // token은 매번 새로 발급되는 일회용 값이라 캐시하지 않는다.
         if (normalized.token !== undefined) return run()
         return cached(this.config, { service: "thumbnails", method: "get", target: normalized as RobloxThumbnailTarget }, this.ttl("get"), run, r => FINAL_STATES.has(r.state))

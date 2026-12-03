@@ -300,10 +300,14 @@ export type RobloxServerPlayerUser = { id: RobloxUserId, name: string, displayNa
  * 서버에 있는 플레이어 하나. 서버 목록은 서버마다 몇 명만 알려 준다 (`playing`보다 적을 수 있다).
  * `user`는 서버 목록이 누구인지 알려 줬을 때만 있다 (친구 서버 목록, 비공개 서버 목록).
  * `thumbnail`은 아바타 헤드샷이고, `headshots: false`였거나 받지 못하면 null이다. 인증해야 받을 수 있다.
+ * `headshots: { waitPending: false }`면 `state: "Pending"`인 채로 올 수 있다.
+ * `token`은 서버 목록이 준 플레이어 토큰이다. 헤드샷을 나중에 받을 때
+ * (`headshots: false`였거나 Pending이었을 때) `thumbnails.get([{ type: "AvatarHeadShot", token }])`에 넘긴다.
  */
 export type RobloxServerPlayer = {
     user:      RobloxServerPlayerUser | null
     thumbnail: RobloxThumbnail | null
+    token:     string
 }
 
 /** 서버 목록 항목 */
@@ -584,5 +588,9 @@ export type RobloxPrivateServerInvite = z.infer<typeof RobloxPrivateServerInvite
 export type RobloxJoinResponse = z.infer<typeof RobloxJoinResponseSchema>
 export type RobloxServerPage = { previousPageCursor: RobloxCursor | null, nextPageCursor: RobloxCursor | null, data: RobloxServer[] }
 
-/** 플레이어 헤드샷 옵션. false면 받지 않는다. 기본 150x150 Png */
-export type RobloxServerHeadshotOptions = false | { size?: RobloxThumbnailSize<"AvatarHeadShot">, format?: "Png" | "Jpeg" | "Webp", isCircular?: boolean }
+/**
+ * 플레이어 헤드샷 옵션. false면 받지 않는다. 기본 150x150 Png.
+ * `waitPending: false`면 Pending 헤드샷을 기다리지 않고 Pending 그대로 붙인다 — 목록이 헤드샷 하나 때문에 몇 초씩 늦지 않는다.
+ * 그런 플레이어는 `token`으로 나중에 `thumbnails.get`에 다시 물을 수 있다.
+ */
+export type RobloxServerHeadshotOptions = false | { size?: RobloxThumbnailSize<"AvatarHeadShot">, format?: "Png" | "Jpeg" | "Webp", isCircular?: boolean, waitPending?: boolean }

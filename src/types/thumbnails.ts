@@ -105,6 +105,15 @@ export type RobloxBadgeIconOptions = Omit<Extract<RobloxThumbnailTarget, { type:
  */
 export type RobloxWithThumbnail<T> = T & { thumbnail: RobloxThumbnail | null }
 
+/** `thumbnails.get` / `getSettled` 옵션 */
+export type RobloxThumbnailGetOptions = {
+    /**
+     * Pending이면 끝날 때까지 몇 번 다시 묻는다 (1초, 2초, 3초, 4초 뒤). 기본 true.
+     * false면 다시 묻지 않고 `state: "Pending"` 그대로 바로 돌려준다 — 나중에 다시 물을지는 호출하는 쪽이 정한다.
+     */
+    waitPending?: boolean
+}
+
 
 // ── 결과 ───────────────────────────────────────────────
 

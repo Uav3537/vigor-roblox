@@ -788,11 +788,15 @@ export class RobloxGamesApi<L = unknown> {
             })
         })
         const all = lists.flat()
-        const shots = headshots === false ? null : (await this.thumbnails.getSettled(all.map(({ token, user }) => user
-            ? { type: "AvatarHeadShot", targetId: user.id, ...headshots } as const
-            : { type: "AvatarHeadShot", token, ...headshots } as const))).values
+        let shots: (RobloxThumbnail | null)[] | null = null
+        if (headshots !== false) {
+            const { waitPending, ...image } = headshots
+            shots = (await this.thumbnails.getSettled(all.map(({ token, user }) => user
+                ? { type: "AvatarHeadShot", targetId: user.id, ...image } as const
+                : { type: "AvatarHeadShot", token, ...image } as const), { waitPending })).values
+        }
         let offset = 0
-        return lists.map(list => list.map(({ user }) => ({ user, thumbnail: shots?.[offset++] ?? null })))
+        return lists.map(list => list.map(({ token, user }) => ({ user, thumbnail: shots?.[offset++] ?? null, token })))
     }
 
     /** 내 비공개 서버 목록. /v1/vip-servers/…와 /v1/private-servers/…를 번갈아 쓴다. */
