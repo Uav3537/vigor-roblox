@@ -46,9 +46,11 @@ export const RobloxUserSchema = RobloxAuthenticatedUserSchema.extend({
     hasVerifiedBadge: z.boolean(),
 })
 
-/** `GetUserResponse` — GET /v1/users/{userId} */
+/**
+ * `GetUserResponse` — GET /v1/users/{userId}.
+ * Roblox stopped sending `description` here (2026-12); use `users.getProfileAbout(userId)`.
+ */
 export const RobloxUserDetailSchema = RobloxUserSchema.extend({
-    description:            z.string(),
     created:                z.string(),
     isBanned:               z.boolean(),
     /** 사용되지 않는 legacy 필드. 항상 null */
@@ -233,5 +235,21 @@ export const RobloxProfileActionsSchema = RobloxProfileActionsRawSchema.transfor
     }
 })
 
+/** The `About` component of POST apis /profile-platform-api/v1/profiles/get. Signed out, the component is missing and this is null */
+export const RobloxProfileAboutSchema = z.object({
+    components: z.object({
+        About: z.object({
+            name:         z.string(),
+            description:  z.string().nullish(),
+            joinDateTime: z.string(),
+        }).nullish(),
+    }),
+}).transform(raw => {
+    const about = raw.components.About
+    if (!about) return null
+    return { name: about.name, description: about.description ?? "", joinDateTime: about.joinDateTime }
+})
+
+export type RobloxProfileAbout = NonNullable<z.output<typeof RobloxProfileAboutSchema>>
 export type RobloxProfileAction = z.infer<typeof RobloxProfileActionSchema>
 export type RobloxProfileActions = z.output<typeof RobloxProfileActionsSchema>

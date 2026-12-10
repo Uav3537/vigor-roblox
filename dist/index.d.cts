@@ -112,13 +112,15 @@ declare const RobloxUserSchema: z.ZodObject<{
     displayName: z.core.$ZodBranded<z.ZodString, "RobloxUserDisplayname", "out">;
     hasVerifiedBadge: z.ZodBoolean;
 }, z.core.$strip>;
-/** `GetUserResponse` — GET /v1/users/{userId} */
+/**
+ * `GetUserResponse` — GET /v1/users/{userId}.
+ * Roblox stopped sending `description` here (2026-12); use `users.getProfileAbout(userId)`.
+ */
 declare const RobloxUserDetailSchema: z.ZodObject<{
     id: z.core.$ZodBranded<z.ZodNumber, "RobloxUserId", "out">;
     name: z.core.$ZodBranded<z.ZodString, "RobloxUserName", "out">;
     displayName: z.core.$ZodBranded<z.ZodString, "RobloxUserDisplayname", "out">;
     hasVerifiedBadge: z.ZodBoolean;
-    description: z.ZodString;
     created: z.ZodString;
     isBanned: z.ZodBoolean;
     externalAppDisplayName: z.ZodNullable<z.ZodString>;
@@ -325,6 +327,29 @@ declare const RobloxProfileActionsSchema: z.ZodPipe<z.ZodObject<{
         } | null | undefined;
     };
 }>>;
+/** The `About` component of POST apis /profile-platform-api/v1/profiles/get. Signed out, the component is missing and this is null */
+declare const RobloxProfileAboutSchema: z.ZodPipe<z.ZodObject<{
+    components: z.ZodObject<{
+        About: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            name: z.ZodString;
+            description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            joinDateTime: z.ZodString;
+        }, z.core.$strip>>>;
+    }, z.core.$strip>;
+}, z.core.$strip>, z.ZodTransform<{
+    name: string;
+    description: string;
+    joinDateTime: string;
+} | null, {
+    components: {
+        About?: {
+            name: string;
+            joinDateTime: string;
+            description?: string | null | undefined;
+        } | null | undefined;
+    };
+}>>;
+type RobloxProfileAbout = NonNullable<z.output<typeof RobloxProfileAboutSchema>>;
 type RobloxProfileAction = z.infer<typeof RobloxProfileActionSchema>;
 type RobloxProfileActions = z.output<typeof RobloxProfileActionsSchema>;
 
@@ -2378,12 +2403,57 @@ declare const RobloxChatMetadataSchema: z.ZodObject<{
     typingInChatForReceiverExpirationMs: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
     validMessageTypesWhiteList: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
 }, z.core.$loose>;
+/** A chat timeout. Times are ISO strings. The web chat ignores a range without `end_time` or ending before it starts */
+declare const RobloxChatTimeoutRangeSchema: z.ZodObject<{
+    start_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    end_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    requires_acknowledgement: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+}, z.core.$loose>;
+/** POST get-chat-moderation-statuses — the requesting account's chat timeouts (field names from the roblox.com web chat bundle, 2026-12) */
+declare const RobloxChatModerationStatusSchema: z.ZodObject<{
+    user_timeout_range: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        start_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        end_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        requires_acknowledgement: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    }, z.core.$loose>>>;
+    conversation_timeout_ranges: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        id: z.ZodOptional<z.ZodNullable<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>;
+        timeout_range: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            start_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            end_time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            requires_acknowledgement: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+        }, z.core.$loose>>>;
+    }, z.core.$loose>>>>;
+}, z.core.$strip>;
+/**
+ * GET guac-v2/v1/bundles/chat-ui: UI settings and feature flags the roblox.com web chat reads.
+ * The `use*` values are rollout percentages (0-100). Keys change often, so unknown ones are kept.
+ * Works without signing in.
+ */
+declare const RobloxChatUiSettingsSchema: z.ZodObject<{
+    usePaginatedFriends: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    chatTimeoutsLearnMoreUrl: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    useChatTimeouts: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    useOneToOneOsaContextCards: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    isWebChatTcEnabled: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    expandedChatEnabled: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    useDurableReplayGapRefetch: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+}, z.core.$loose>;
 type RobloxChatMessage = z.infer<typeof RobloxChatMessageSchema>;
 type RobloxChatUserData = z.infer<typeof RobloxChatUserDataSchema>;
 type RobloxChatConversation = z.infer<typeof RobloxChatConversationSchema>;
 type RobloxChatConversationResult = z.infer<typeof RobloxChatConversationResultSchema>;
 type RobloxChatUnreadCounts = z.infer<typeof RobloxChatUnreadCountsSchema>;
 type RobloxChatMetadata = z.infer<typeof RobloxChatMetadataSchema>;
+type RobloxChatTimeoutRange = z.infer<typeof RobloxChatTimeoutRangeSchema>;
+type RobloxChatModerationStatus = {
+    user_timeout_range: RobloxChatTimeoutRange | null;
+    conversation_timeout_ranges: {
+        id: string;
+        timeout_range: RobloxChatTimeoutRange | null;
+    }[];
+};
+type RobloxChatUiSettings = z.infer<typeof RobloxChatUiSettingsSchema>;
 type RobloxChatConversationPage = {
     conversations: RobloxChatConversation[];
     nextCursor: string | null;
@@ -4152,7 +4222,10 @@ type RobloxCacheEntry = Entry<"users", "getUserDetails", {
 }, RobloxUserSearchResponse> | Entry<"users", "getProfileActions", {
     viewer: RobloxViewerKey;
     userId: RobloxUserId;
-}, RobloxProfileActions> | Entry<"users", "getAuthenticated", {
+}, RobloxProfileActions> | Entry<"users", "getProfileAbout", {
+    viewer: RobloxViewerKey;
+    userId: RobloxUserId;
+}, RobloxProfileAbout | null> | Entry<"users", "getAuthenticated", {
     viewer: RobloxViewerKey;
 }, RobloxAuthenticatedUser> | Entry<"users", "getAgeBracket", {
     viewer: RobloxViewerKey;
@@ -4429,7 +4502,9 @@ type RobloxCacheEntry = Entry<"users", "getUserDetails", {
     viewer: RobloxViewerKey;
 }, RobloxChatUnreadCounts> | Entry<"chat", "getMetadata", {
     viewer: RobloxViewerKey;
-}, RobloxChatMetadata> | Entry<"trades", "canTradeWith", {
+}, RobloxChatMetadata> | Entry<"chat", "getUiSettings", {
+    viewer: RobloxViewerKey;
+}, RobloxChatUiSettings> | Entry<"trades", "canTradeWith", {
     viewer: RobloxViewerKey;
     userId: RobloxUserId;
 }, RobloxCanTrade> | Entry<"badges", "getBadges", {
@@ -4734,7 +4809,7 @@ declare class RobloxThumbnailsApi {
 }
 
 /** `.ttl({ users: { ... } })`로 캐시할 수 있는 메서드. 배열을 받는 메서드는 항목 하나씩 캐시한다. */
-type RobloxUsersCacheable = "getUserDetails" | "getUsers" | "getUsersByNames" | "getUsernameHistory" | "searchUsers" | "getProfileActions" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender";
+type RobloxUsersCacheable = "getUserDetails" | "getUsers" | "getUsersByNames" | "getUsernameHistory" | "searchUsers" | "getProfileActions" | "getProfileAbout" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender";
 /** users.roblox.com */
 declare class RobloxUsersApi {
     private readonly config;
@@ -4816,6 +4891,1369 @@ declare class RobloxUsersApi {
         }[];
         contextual: string[][];
     }>;
+    /**
+     * POST apis /profile-platform-api/v1/profiles/get — the `About` component (name, description, join date).
+     * GET /v1/users/{userId} stopped sending `description`, so this is where the description now comes from.
+     * Needs a signed-in account: without one Roblox returns no component and this resolves to null.
+     */
+    getProfileAbout(userId: RobloxUserId): Promise<vigor_fetch.VigorFetchResult<{
+        policy: {
+            path: ["profile-platform-api", "v1", "profiles", "get"];
+            origin: string;
+            body: {
+                readonly profileType: "User";
+                readonly profileId: string;
+                readonly components: readonly [{
+                    readonly component: "About";
+                }];
+            };
+            method: symbol & {
+                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+            };
+            query: [];
+            middlewares: {
+                before: [{
+                    _mode: "fluent";
+                    func: (ctx: vigor_fetch.VigorFetchContextSchema<{
+                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        readonly policy: {
+                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            readonly method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly path: [];
+                            readonly query: [];
+                            readonly hash: "";
+                            readonly headers: {};
+                            readonly body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly extra: {};
+                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                            readonly settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly middlewares: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                readonly before: [];
+                                readonly after: [];
+                                readonly onResult: [];
+                                readonly onError: [];
+                            };
+                            readonly retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                        };
+                        readonly cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        readonly apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }, symbol & {
+                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                    }>) => Promise<void>;
+                }];
+                after: [{
+                    _mode: "intercept";
+                    func: (ctx: vigor_fetch.VigorContextReset<vigor_fetch.VigorFetchContextSchema<{
+                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        readonly policy: {
+                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            readonly method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly path: [];
+                            readonly query: [];
+                            readonly hash: "";
+                            readonly headers: {};
+                            readonly body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly extra: {};
+                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                            readonly settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly middlewares: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                readonly before: [];
+                                readonly after: [];
+                                readonly onResult: [];
+                                readonly onError: [];
+                            };
+                            readonly retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                        };
+                        readonly cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        readonly apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }, symbol & {
+                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                    }>, {
+                        result: unknown;
+                        response: Response;
+                    }>, api: Pick<vigor_fetch.VigorFetchPolicyMiddlewaresApi<{
+                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        readonly policy: {
+                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            readonly method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly path: [];
+                            readonly query: [];
+                            readonly hash: "";
+                            readonly headers: {};
+                            readonly body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly extra: {};
+                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                            readonly settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly middlewares: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                readonly before: [];
+                                readonly after: [];
+                                readonly onResult: [];
+                                readonly onError: [];
+                            };
+                            readonly retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                        };
+                        readonly cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        readonly apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }>, "setResult" | "throwError">) => {
+                        result: {
+                            name: string;
+                            description: string;
+                            joinDateTime: string;
+                        } | null;
+                        error: unknown;
+                        record: Record<string, any>;
+                        options: (symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                        }) | vigor_fetch.VigorFetchOptions;
+                        policy: {
+                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            readonly method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly path: [];
+                            readonly query: [];
+                            readonly hash: "";
+                            readonly headers: {};
+                            readonly body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            readonly extra: {};
+                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                            readonly settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly middlewares: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                readonly before: [];
+                                readonly after: [];
+                                readonly onResult: [];
+                                readonly onError: [];
+                            };
+                            readonly retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            readonly parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                        };
+                        response: Response;
+                        __brand: vigor_fetch.VigorBrand<"Fetch", "Context<Schema">;
+                        flags: {
+                            overridden: boolean;
+                            restarted: boolean;
+                        };
+                        timeline: vigor_fetch.VigorFetchTimeline;
+                        href: string;
+                    };
+                }];
+                onResult: [];
+                __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                onError: [{
+                    _mode: "intercept";
+                    func: (ctx: vigor_fetch.VigorFetchContextSchema<{
+                        policy: {
+                            path: [];
+                            origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            query: [];
+                            middlewares: {
+                                before: [{
+                                    _mode: "fluent";
+                                    func: (ctx: vigor_fetch.VigorFetchContextSchema<{
+                                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                                        readonly policy: {
+                                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                                            readonly method: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly origin: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly path: [];
+                                            readonly query: [];
+                                            readonly hash: "";
+                                            readonly headers: {};
+                                            readonly body: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly extra: {};
+                                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                                            readonly settings: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                                readonly debug: false;
+                                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                                readonly maxRetryAfter: number;
+                                                readonly redirect: false;
+                                                readonly maxRestarts: 3;
+                                                readonly fetcher: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                                readonly default: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly middlewares: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                                readonly before: [];
+                                                readonly after: [];
+                                                readonly onResult: [];
+                                                readonly onError: [];
+                                            };
+                                            readonly retry: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                    };
+                                                    readonly abortSignals: [];
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxAttempts: 5;
+                                                        readonly maxRestarts: 3;
+                                                        readonly timeout: 20000;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly retryIf: [];
+                                                        readonly onRetry: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly algorithms: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                                        readonly _tag: "constant";
+                                                        readonly jitter: 1000;
+                                                        readonly interval: 2000;
+                                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly parse: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                                    };
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly raw: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxRestarts: 3;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly strategies: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                        };
+                                        readonly cast: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly apiMap: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                    }, symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    }>) => Promise<void>;
+                                }];
+                                after: [];
+                                onResult: [];
+                                __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                onError: [];
+                            };
+                            parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            hash: "";
+                            headers: {};
+                            extra: {};
+                            serializers: vigor_fetch.VigorFetchSerializersSchema;
+                        };
+                        apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }, unknown>, api: Pick<vigor_fetch.VigorFetchPolicyMiddlewaresApi<{
+                        policy: {
+                            path: [];
+                            origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            query: [];
+                            middlewares: {
+                                before: [{
+                                    _mode: "fluent";
+                                    func: (ctx: vigor_fetch.VigorFetchContextSchema<{
+                                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                                        readonly policy: {
+                                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                                            readonly method: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly origin: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly path: [];
+                                            readonly query: [];
+                                            readonly hash: "";
+                                            readonly headers: {};
+                                            readonly body: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly extra: {};
+                                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                                            readonly settings: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                                readonly debug: false;
+                                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                                readonly maxRetryAfter: number;
+                                                readonly redirect: false;
+                                                readonly maxRestarts: 3;
+                                                readonly fetcher: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                                readonly default: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly middlewares: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                                readonly before: [];
+                                                readonly after: [];
+                                                readonly onResult: [];
+                                                readonly onError: [];
+                                            };
+                                            readonly retry: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                    };
+                                                    readonly abortSignals: [];
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxAttempts: 5;
+                                                        readonly maxRestarts: 3;
+                                                        readonly timeout: 20000;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly retryIf: [];
+                                                        readonly onRetry: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly algorithms: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                                        readonly _tag: "constant";
+                                                        readonly jitter: 1000;
+                                                        readonly interval: 2000;
+                                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly parse: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                                    };
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly raw: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxRestarts: 3;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly strategies: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                        };
+                                        readonly cast: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly apiMap: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                    }, symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    }>) => Promise<void>;
+                                }];
+                                after: [];
+                                onResult: [];
+                                __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                onError: [];
+                            };
+                            parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            hash: "";
+                            headers: {};
+                            extra: {};
+                            serializers: vigor_fetch.VigorFetchSerializersSchema;
+                        };
+                        apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }>, "setResult" | "throwError" | "proceedRestart" | "cancelRestart">) => Promise<vigor_fetch.VigorFetchContextSchema<{
+                        policy: {
+                            path: [];
+                            origin: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            body: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            method: symbol & {
+                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                            };
+                            query: [];
+                            middlewares: {
+                                before: [{
+                                    _mode: "fluent";
+                                    func: (ctx: vigor_fetch.VigorFetchContextSchema<{
+                                        readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                                        readonly policy: {
+                                            readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                                            readonly method: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly origin: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly path: [];
+                                            readonly query: [];
+                                            readonly hash: "";
+                                            readonly headers: {};
+                                            readonly body: symbol & {
+                                                __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                            };
+                                            readonly extra: {};
+                                            readonly serializers: vigor_fetch.VigorFetchSerializersSchema;
+                                            readonly settings: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                                readonly debug: false;
+                                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                                readonly maxRetryAfter: number;
+                                                readonly redirect: false;
+                                                readonly maxRestarts: 3;
+                                                readonly fetcher: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                                readonly default: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly middlewares: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                                readonly before: [];
+                                                readonly after: [];
+                                                readonly onResult: [];
+                                                readonly onError: [];
+                                            };
+                                            readonly retry: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                    };
+                                                    readonly abortSignals: [];
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxAttempts: 5;
+                                                        readonly maxRestarts: 3;
+                                                        readonly timeout: 20000;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly retryIf: [];
+                                                        readonly onRetry: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly algorithms: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                                        readonly _tag: "constant";
+                                                        readonly jitter: 1000;
+                                                        readonly interval: 2000;
+                                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                            readonly parse: {
+                                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                                readonly policy: {
+                                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                                    readonly target: symbol & {
+                                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                                    };
+                                                    readonly settings: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                                        readonly debug: false;
+                                                        readonly raw: false;
+                                                        readonly default: symbol & {
+                                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                        };
+                                                        readonly maxRestarts: 3;
+                                                    };
+                                                    readonly middlewares: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                                        readonly before: [];
+                                                        readonly after: [];
+                                                        readonly onResult: [];
+                                                        readonly onError: [];
+                                                    };
+                                                    readonly strategies: {
+                                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                                    };
+                                                };
+                                                readonly cast: symbol & {
+                                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                                };
+                                            };
+                                        };
+                                        readonly cast: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly apiMap: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                    }, symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    }>) => Promise<void>;
+                                }];
+                                after: [];
+                                onResult: [];
+                                __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Middlewares<Schema">;
+                                onError: [];
+                            };
+                            parse: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                                    };
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly raw: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxRestarts: 3;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly strategies: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            settings: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                                readonly debug: false;
+                                readonly retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                                readonly unretryStatus: [400, 401, 402, 403, 404, 405, 406, 407, 409, 410, 411, 412, 413, 414, 415, 416, 417, 422, 424, 426, 428, 431, 451, 501, 505, 506, 508, 510, 511];
+                                readonly maxRetryAfter: number;
+                                readonly redirect: false;
+                                readonly maxRestarts: 3;
+                                readonly fetcher: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                                readonly default: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            retry: {
+                                readonly __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                                readonly policy: {
+                                    readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                                    readonly target: symbol & {
+                                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                    };
+                                    readonly abortSignals: [];
+                                    readonly settings: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                                        readonly debug: false;
+                                        readonly default: symbol & {
+                                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                        };
+                                        readonly maxAttempts: 5;
+                                        readonly maxRestarts: 3;
+                                        readonly timeout: 20000;
+                                    };
+                                    readonly middlewares: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                                        readonly before: [];
+                                        readonly after: [];
+                                        readonly onResult: [];
+                                        readonly retryIf: [];
+                                        readonly onRetry: [];
+                                        readonly onError: [];
+                                    };
+                                    readonly algorithms: {
+                                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                                        readonly _tag: "constant";
+                                        readonly jitter: 1000;
+                                        readonly interval: 2000;
+                                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                                    };
+                                };
+                                readonly cast: symbol & {
+                                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                                };
+                            };
+                            __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+                            hash: "";
+                            headers: {};
+                            extra: {};
+                            serializers: vigor_fetch.VigorFetchSerializersSchema;
+                        };
+                        apiMap: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+                        cast: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                    }, unknown>>;
+                }];
+            };
+            parse: {
+                readonly __brand: vigor_fetch.VigorBrand<"Parse", "Schema">;
+                readonly policy: {
+                    readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Schema">;
+                    readonly target: symbol & {
+                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Default">;
+                    };
+                    readonly settings: {
+                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Settings<Schema">;
+                        readonly debug: false;
+                        readonly raw: false;
+                        readonly default: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        readonly maxRestarts: 3;
+                    };
+                    readonly middlewares: {
+                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Middlewares<Schema">;
+                        readonly before: [];
+                        readonly after: [];
+                        readonly onResult: [];
+                        readonly onError: [];
+                    };
+                    readonly strategies: {
+                        readonly __brand: vigor_fetch.VigorBrand<"Parse", "Policy<Strategies<Schema">;
+                        readonly funcs: vigor_fetch.VigorParseStrategyFunc[];
+                    };
+                };
+                readonly cast: symbol & {
+                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                };
+            };
+            settings: {
+                default: symbol & {
+                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                };
+                __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Settings<Schema">;
+                redirect: false;
+                debug: false;
+                retryHeaders: ["retry-after", "ratelimit-reset", "x-ratelimit-reset", "x-retry-after", "x-amz-retry-after"];
+                unretryStatus: number[];
+                maxRetryAfter: number;
+                maxRestarts: 3;
+                fetcher: symbol & {
+                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                };
+            };
+            retry: {
+                policy: {
+                    target: symbol & {
+                        __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                    };
+                    middlewares: {
+                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Middlewares<Schema">;
+                        readonly before: [];
+                        readonly after: [];
+                        readonly onResult: [];
+                        readonly retryIf: [];
+                        readonly onRetry: [];
+                        readonly onError: [];
+                    };
+                    settings: {
+                        default: symbol & {
+                            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                        };
+                        __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Settings<Schema">;
+                        debug: false;
+                        maxRestarts: 3;
+                        maxAttempts: number;
+                        timeout: number;
+                    };
+                    __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Schema">;
+                    abortSignals: [];
+                    algorithms: {
+                        readonly __brand: vigor_fetch.VigorBrand<"Retry", "Policy<Algorithms<Constant<Schema">;
+                        readonly _tag: "constant";
+                        readonly jitter: 1000;
+                        readonly interval: 2000;
+                        readonly _calculateDelay: (att: number, config: vigor_fetch.VigorRetryPolicyAlgorithmsConstantSchema<any>) => number;
+                    };
+                };
+                __brand: vigor_fetch.VigorBrand<"Retry", "Schema">;
+                cast: symbol & {
+                    __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+                };
+            };
+            __brand: vigor_fetch.VigorBrand<"Fetch", "Policy<Schema">;
+            hash: "";
+            headers: {};
+            extra: {
+                readonly credentials: "include";
+            } | {
+                readonly credentials?: undefined;
+            };
+            serializers: vigor_fetch.VigorFetchSerializersSchema;
+        };
+        apiMap: symbol & {
+            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+        };
+        __brand: vigor_fetch.VigorBrand<"Fetch", "Schema">;
+        cast: symbol & {
+            __brand: vigor_fetch.VigorBrand<"Core", "Symbol_Empty">;
+        };
+    }>>;
     /** GET /v1/users/authenticated */
     getAuthenticated(): Promise<{
         id: number & z.core.$brand<"RobloxUserId">;
@@ -8915,7 +10353,7 @@ declare class RobloxBadgesApi {
 }
 
 /** `.ttl({ chat: { ... } })`로 캐시할 수 있는 메서드. 전부 요청 계정 기준이라 기본으로는 캐시하지 않는다. */
-type RobloxChatCacheable = "getConversations" | "listConversations" | "searchConversations" | "getMessages" | "searchMessages" | "getUnreadCounts" | "getMetadata";
+type RobloxChatCacheable = "getConversations" | "listConversations" | "searchConversations" | "getMessages" | "searchMessages" | "getUnreadCounts" | "getMetadata" | "getUiSettings";
 /**
  * apis.roblox.com/platform-chat-api/v1 — roblox.com 웹 채팅이 쓰는 비공개 API.
  * 전부 요청 계정 기준이라 계정이 하나로 정해져 있어야 한다 (`.as(cookie)` 또는 확장 모드).
@@ -8957,6 +10395,23 @@ declare class RobloxChatApi {
         typingInChatForReceiverExpirationMs?: number | null | undefined;
         validMessageTypesWhiteList?: string[] | null | undefined;
     }>;
+    /** GET guac-v2/v1/bundles/chat-ui — the web chat's UI settings and feature flags. No account needed */
+    getUiSettings(): Promise<{
+        [x: string]: unknown;
+        usePaginatedFriends?: number | null | undefined;
+        chatTimeoutsLearnMoreUrl?: string | null | undefined;
+        useChatTimeouts?: number | null | undefined;
+        useOneToOneOsaContextCards?: number | null | undefined;
+        isWebChatTcEnabled?: boolean | null | undefined;
+        expandedChatEnabled?: boolean | null | undefined;
+        useDurableReplayGapRefetch?: boolean | null | undefined;
+    }>;
+    /**
+     * POST get-chat-moderation-statuses — the requesting account's chat timeouts: the account-wide one and
+     * those in the given conversations. Sent 10 ids per request like the web chat; the account-wide
+     * timeout is the one ending last. Not cached: a timeout can start at any moment.
+     */
+    getModerationStatus(conversationIds?: readonly RobloxConversationId[]): Promise<RobloxChatModerationStatus>;
     /**
      * POST send-messages — 한 대화에 여러 메시지 (4회/초). 각 메시지의 `status`로 결과를 본다.
      * 채팅이 꺼진 계정은 403 chat_disabled_for_user가 난다.
@@ -9025,6 +10480,7 @@ declare const RobloxDefaultTtl: {
         readonly getUsernameHistory: number;
         readonly searchUsers: number;
         readonly getProfileActions: 0;
+        readonly getProfileAbout: 0;
         readonly getAuthenticated: 0;
         readonly getAgeBracket: 0;
         readonly getCountryCode: 0;
@@ -9142,6 +10598,7 @@ declare const RobloxDefaultTtl: {
         readonly searchMessages: 0;
         readonly getUnreadCounts: 0;
         readonly getMetadata: 0;
+        readonly getUiSettings: 0;
     };
     readonly trades: {
         readonly canTradeWith: 0;
@@ -9424,4 +10881,4 @@ declare function RobloxCreatorSchema<S extends z.ZodRawShape = {}>(extra?: S): z
     type: z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>;
 } & S)[P]; } : never, {}>>>;
 
-export { RobloxAgeBracket, RobloxAgeBracketSchema, type RobloxApiError, RobloxArrayResponseSchema, type RobloxAssetId, RobloxAssetIdSchema, RobloxAuthApi, type RobloxAuthenticatedUser, RobloxAuthenticatedUserSchema, type RobloxAvatarThumbnailOptions, type RobloxBadge, type RobloxBadgeAward, RobloxBadgeAwardSchema, type RobloxBadgeAwardStatus, RobloxBadgeAwardsResponseSchema, type RobloxBadgeIconOptions, type RobloxBadgeId, RobloxBadgeIdSchema, type RobloxBadgeMetadata, RobloxBadgeMetadataSchema, type RobloxBadgePageQuery, RobloxBadgePageSchema, RobloxBadgeSchema, type RobloxBadgeStatistics, RobloxBadgeStatisticsSchema, RobloxBadgesApi, type RobloxBadgesCacheable, type RobloxBirthDay, RobloxBirthDaySchema, type RobloxBirthMonth, RobloxBirthMonthSchema, type RobloxBirthYear, RobloxBirthYearSchema, type RobloxBirthdate, RobloxBirthdateSchema, type RobloxBlockStatus, RobloxBlockStatusSchema, RobloxBlockStatusesResponseSchema, type RobloxBundleId, RobloxBundleIdSchema, type RobloxCacheEntry, type RobloxCacheInfo, RobloxCacheStage, type RobloxCacheStore, type RobloxCacheValue, type RobloxCacheValues, type RobloxCachedServerPage, type RobloxCanTrade, RobloxCanTradeSchema, type RobloxCaptchaStatus, RobloxCaptchaStatusSchema, type RobloxCaptchaTokenRequest, RobloxChatApi, type RobloxChatCacheable, type RobloxChatConversation, type RobloxChatConversationPage, RobloxChatConversationPageRawSchema, type RobloxChatConversationResult, RobloxChatConversationResultSchema, RobloxChatConversationResultsResponseSchema, RobloxChatConversationSchema, RobloxChatConversationsResponseSchema, type RobloxChatMessage, type RobloxChatMessageId, RobloxChatMessageIdSchema, type RobloxChatMessagePage, RobloxChatMessagePageRawSchema, RobloxChatMessageSchema, type RobloxChatMetadata, RobloxChatMetadataSchema, type RobloxChatPageQuery, RobloxChatSendResponseSchema, type RobloxChatUnreadCounts, RobloxChatUnreadCountsSchema, type RobloxChatUserData, RobloxChatUserDataSchema, RobloxClient, type RobloxCommunityTier, RobloxCommunityTierSchema, type RobloxConversationId, RobloxConversationIdSchema, type RobloxCookie, type RobloxCookieRejectReason, type RobloxCookieRejectedHandler, RobloxCookieSchema, type RobloxCookieStore, RobloxCountResponseSchema, type RobloxCreateBadgeRequest, type RobloxCreateConversationRequest, type RobloxCreateGroupKeywordsResponse, RobloxCreateGroupKeywordsResponseSchema, type RobloxCreateGroupRequest, type RobloxCreateGroupRoleRequest, type RobloxCreatePrivateServerRequest, type RobloxCreatedBadge, RobloxCreatedBadgeSchema, type RobloxCreator, RobloxCreatorSchema, type RobloxCreatorType, type RobloxCursor, RobloxCursorSchema, RobloxDefaultTtl, type RobloxDeveloperProductId, RobloxDeveloperProductIdSchema, type RobloxDnrOptions, type RobloxDnrRule, type RobloxEmptyResponse, RobloxEmptyResponseSchema, RobloxError, type RobloxErrorCode, type RobloxErrorData, RobloxErrorMessageFuncs, type RobloxErrorResponse, RobloxErrorResponseSchema, type RobloxErrors, type RobloxExtensionServices, RobloxExtensionStage, type RobloxFavoriteGame, type RobloxFavoriteGamePage, RobloxFavoriteGamePageSchema, RobloxFavoriteGameSchema, RobloxFiatPurchaseDataSchema, type RobloxFindUsersOptions, type RobloxFollowPage, type RobloxFollowPageQuery, RobloxFollowPageSchema, RobloxFollowingExistsResponseSchema, type RobloxFollowingStatus, RobloxFollowingStatusSchema, RobloxFriendListResponseSchema, type RobloxFriendPage, RobloxFriendPageRawSchema, type RobloxFriendPresence, RobloxFriendPresenceSchema, type RobloxFriendRequest, type RobloxFriendRequestPage, RobloxFriendRequestPageSchema, RobloxFriendRequestSchema, type RobloxFriendRequestsQuery, type RobloxFriendSearchQuery, type RobloxFriendStatus, RobloxFriendStatusSchema, RobloxFriendStatusesResponseSchema, RobloxFriendsApi, type RobloxFriendsCacheable, RobloxFriendsGroupsResponseSchema, type RobloxFriendsMetadata, RobloxFriendsMetadataSchema, type RobloxGame, type RobloxGameCreator, RobloxGameCreatorSchema, type RobloxGameFavoriteCount, type RobloxGameFollowStatus, RobloxGameFollowStatusRawSchema, type RobloxGameInfo, type RobloxGameListQuery, type RobloxGameMedia, RobloxGameMediaResponseSchema, RobloxGameMediaSchema, type RobloxGamePassId, RobloxGamePassIdSchema, type RobloxGamePlayability, RobloxGamePlayabilitySchema, type RobloxGameProduct, RobloxGameProductSchema, RobloxGameProductsResponseSchema, type RobloxGameRecommendations, RobloxGameRecommendationsSchema, RobloxGameSchema, type RobloxGameSocialLink, RobloxGameSocialLinkSchema, RobloxGameSocialLinksResponseSchema, type RobloxGameSummary, type RobloxGameSummaryPage, RobloxGameSummaryPageSchema, RobloxGameSummarySchema, type RobloxGameThumbnailId, RobloxGameThumbnailIdSchema, type RobloxGameVotes, RobloxGameVotesResponseSchema, RobloxGameVotesSchema, RobloxGamesApi, type RobloxGamesCacheable, RobloxGamesResponseSchema, RobloxGender, RobloxGenderSchema, type RobloxGeolocator, type RobloxGetServersOptions, type RobloxGroup, type RobloxGroupAuditActionType, RobloxGroupAuditActionTypes, type RobloxGroupAuditLogItem, RobloxGroupAuditLogItemSchema, type RobloxGroupAuditLogPage, RobloxGroupAuditLogPageSchema, type RobloxGroupAuditLogQuery, type RobloxGroupBan, type RobloxGroupBanPage, RobloxGroupBanPageSchema, RobloxGroupBanSchema, type RobloxGroupBasic, RobloxGroupBasicSchema, type RobloxGroupConfiguration, type RobloxGroupConfigurationMetadata, RobloxGroupConfigurationMetadataSchema, RobloxGroupConfigurationSchema, type RobloxGroupDetail, type RobloxGroupDetailPartial, RobloxGroupDetailPartialSchema, RobloxGroupDetailSchema, type RobloxGroupEmoteSet, RobloxGroupEmoteSetsResponseSchema, type RobloxGroupEventId, RobloxGroupEventIdSchema, type RobloxGroupFeatureFreeze, RobloxGroupFeatureFreezesResponseSchema, type RobloxGroupFeaturedEvent, RobloxGroupFeaturedEventSchema, type RobloxGroupFeatures, RobloxGroupFeaturesSchema, type RobloxGroupIconOptions, type RobloxGroupId, RobloxGroupIdSchema, type RobloxGroupJoinRequest, type RobloxGroupJoinRequestPage, RobloxGroupJoinRequestPageSchema, RobloxGroupJoinRequestSchema, type RobloxGroupKeyword, type RobloxGroupKeywordId, RobloxGroupKeywordIdSchema, type RobloxGroupKeywordPage, RobloxGroupKeywordPageSchema, RobloxGroupKeywordSchema, RobloxGroupLookupResponseSchema, type RobloxGroupMember, type RobloxGroupMemberPage, RobloxGroupMemberPageSchema, RobloxGroupMemberSchema, type RobloxGroupMembership, type RobloxGroupMembershipDetail, RobloxGroupMembershipDetailSchema, RobloxGroupMembershipSchema, type RobloxGroupNameHistoryPage, RobloxGroupNameHistoryPageSchema, type RobloxGroupNotificationPreference, RobloxGroupNotificationPreferenceSchema, type RobloxGroupPageQuery, type RobloxGroupPayout, type RobloxGroupPayoutRecipient, type RobloxGroupPayoutRestriction, RobloxGroupPayoutRestrictionSchema, RobloxGroupPayoutsResponseSchema, type RobloxGroupPermissions, RobloxGroupPermissionsSchema, RobloxGroupPoliciesResponseSchema, type RobloxGroupRecurringPayoutRecipient, type RobloxGroupRelationshipType, type RobloxGroupRelationships, type RobloxGroupRelationshipsQuery, RobloxGroupRelationshipsSchema, type RobloxGroupRole, type RobloxGroupRoleDetail, RobloxGroupRoleDetailSchema, RobloxGroupRoleDetailsResponseSchema, type RobloxGroupRoleId, RobloxGroupRoleIdSchema, type RobloxGroupRolePermissions, RobloxGroupRolePermissionsResponseSchema, RobloxGroupRolePermissionsSchema, RobloxGroupRoleSchema, RobloxGroupRolesResponseSchema, RobloxGroupSchema, type RobloxGroupSearchItem, RobloxGroupSearchItemSchema, type RobloxGroupSearchMetadata, RobloxGroupSearchMetadataSchema, type RobloxGroupSearchPage, RobloxGroupSearchPageSchema, type RobloxGroupSearchQuery, type RobloxGroupSettings, RobloxGroupSettingsSchema, type RobloxGroupShout, RobloxGroupShoutSchema, type RobloxGroupSocialLink, type RobloxGroupSocialLinkId, RobloxGroupSocialLinkIdSchema, type RobloxGroupSocialLinkRequest, RobloxGroupSocialLinkSchema, type RobloxGroupSocialLinkType, RobloxGroupSocialLinksResponseSchema, type RobloxGroupTierEvaluation, RobloxGroupTierEvaluationSchema, type RobloxGroupUser, type RobloxGroupUserPage, RobloxGroupUserPageSchema, RobloxGroupUserSchema, RobloxGroupsApi, type RobloxGroupsCacheable, type RobloxGroupsMetadata, RobloxGroupsMetadataSchema, RobloxGroupsResponseSchema, type RobloxIpAddress, RobloxIpAddressSchema, type RobloxItemError, type RobloxJobId, RobloxJobIdSchema, type RobloxJoinGroupRequest, type RobloxJoinResponse, RobloxJoinResponseSchema, RobloxJoinStatus, RobloxMemoryCache, RobloxMemoryCookies, type RobloxMode, type RobloxModeStage, type RobloxMyPrivateServerPage, RobloxMyPrivateServerPageSchema, type RobloxMyPrivateServersQuery, type RobloxNodeServices, RobloxNodeStage, type RobloxOnlineFriend, RobloxOnlineFriendSchema, RobloxOnlineFriendsResponseSchema, RobloxOptionsStage, type RobloxOutfitId, RobloxOutfitIdSchema, type RobloxPageLimit, RobloxPageLimitSchema, RobloxPageResponseSchema, type RobloxPinnedClient, type RobloxPlaceDetails, RobloxPlaceDetailsSchema, type RobloxPlaceId, RobloxPlaceIdSchema, RobloxPresenceApi, type RobloxPresenceCacheable, RobloxPresenceType, RobloxPresenceTypeSchema, type RobloxPrimaryGroup, RobloxPrimaryGroupResponseSchema, type RobloxPrivateServer, type RobloxPrivateServerDetail, RobloxPrivateServerDetailSchema, type RobloxPrivateServerId, RobloxPrivateServerIdSchema, type RobloxPrivateServerInvite, RobloxPrivateServerInviteSchema, type RobloxPrivateServerPage, type RobloxPrivateServerPageQuery, RobloxPrivateServerPageRawSchema, type RobloxPrivateServerPermissions, RobloxPrivateServerPermissionsSchema, RobloxPrivateServerRawSchema, type RobloxPrivateServerSubscription, RobloxPrivateServerSubscriptionSchema, type RobloxProfileAction, RobloxProfileActionSchema, type RobloxProfileActions, RobloxProfileActionsSchema, type RobloxRateLimitState, type RobloxRateLimitStore, type RobloxRecommendationsQuery, type RobloxRecommendedGame, RobloxRecommendedGameSchema, type RobloxRenameConversationRequest, type RobloxRetryOptions, type RobloxSendMessageRequest, type RobloxServer, type RobloxServerAddress, type RobloxServerAddressTarget, type RobloxServerHeadshotOptions, type RobloxServerInfo, type RobloxServerLocation, type RobloxServerPage, type RobloxServerPageQuery, RobloxServerPageRawSchema, type RobloxServerPlayer, RobloxServerPlayerRawSchema, type RobloxServerPlayerUser, RobloxServerRawSchema, type RobloxServerType, RobloxServerTypeSchema, type RobloxSetBirthdateRequest, RobloxSetBirthdateRequestSchema, type RobloxSetDescriptionRequest, RobloxSetDescriptionRequestSchema, type RobloxSetDisplayNameRequest, RobloxSetDisplayNameRequestSchema, type RobloxSetGenderRequest, RobloxSetGenderRequestSchema, type RobloxSortOrder, RobloxSortOrderSchema, type RobloxThumbnail, RobloxThumbnailBatchItemSchema, RobloxThumbnailBatchResponseSchema, type RobloxThumbnailGetOptions, type RobloxThumbnailReturnPolicy, RobloxThumbnailReturnPolicySchema, RobloxThumbnailSchema, type RobloxThumbnailSize, RobloxThumbnailSizes, type RobloxThumbnailState, RobloxThumbnailStateSchema, type RobloxThumbnailTarget, type RobloxThumbnailTargetIdOf, type RobloxThumbnailType, RobloxThumbnailsApi, type RobloxThumbnailsCacheable, RobloxThumbnailsResponseSchema, RobloxTradesApi, type RobloxTradesCacheable, type RobloxTrustedFriendRequestPage, RobloxTrustedFriendRequestPageSchema, type RobloxTrustedFriendRequestsQuery, type RobloxTtl, type RobloxUniverseBadgesQuery, type RobloxUniverseId, RobloxUniverseIdSchema, type RobloxUniverseThumbnails, type RobloxUniverseThumbnailsQuery, RobloxUniverseThumbnailsResponseSchema, RobloxUniverseThumbnailsSchema, type RobloxUpdateBadgeRequest, type RobloxUpdateGroupRoleRequest, type RobloxUpdateGroupSettingsRequest, type RobloxUpdatePrivateServerPermissionsRequest, type RobloxUpdatePrivateServerRequest, type RobloxUpdatePrivateServerSubscriptionRequest, type RobloxUser, type RobloxUserAgeBracket, RobloxUserAgeBracketSchema, type RobloxUserBadge, RobloxUserBadgePageSchema, RobloxUserBadgeSchema, type RobloxUserByName, RobloxUserByNameSchema, type RobloxUserCountryCode, RobloxUserCountryCodeSchema, type RobloxUserDescription, RobloxUserDescriptionSchema, type RobloxUserDetail, RobloxUserDetailSchema, type RobloxUserDisplayname, RobloxUserDisplaynameSchema, type RobloxUserFriends, type RobloxUserGameVote, RobloxUserGameVoteSchema, type RobloxUserGender, RobloxUserGenderSchema, type RobloxUserGroupRole, RobloxUserGroupRoleV1Schema, RobloxUserGroupRoleV2Schema, RobloxUserGroupRolesV1ResponseSchema, RobloxUserGroupRolesV2ResponseSchema, type RobloxUserGroups, type RobloxUserId, RobloxUserIdSchema, type RobloxUserName, RobloxUserNameSchema, type RobloxUserPresence, RobloxUserPresenceSchema, type RobloxUserPresencesResponse, RobloxUserPresencesResponseSchema, type RobloxUserRoles, RobloxUserRolesSchema, RobloxUserSchema, type RobloxUserSearchQuery, RobloxUserSearchQuerySchema, type RobloxUserSearchResponse, RobloxUserSearchResponseSchema, type RobloxUserSearchResult, RobloxUserSearchResultSchema, type RobloxUserServer, type RobloxUsernameHistoryEntry, RobloxUsernameHistoryEntrySchema, type RobloxUsernameHistoryQuery, RobloxUsernameHistoryQuerySchema, type RobloxUsernameHistoryResponse, RobloxUsernameHistoryResponseSchema, RobloxUsersApi, type RobloxUsersByNameRequest, RobloxUsersByNameRequestSchema, type RobloxUsersByNameResponse, RobloxUsersByNameResponseSchema, type RobloxUsersCacheable, type RobloxUsersRequest, RobloxUsersRequestSchema, type RobloxUsersResponse, RobloxUsersResponseSchema, type RobloxValidateDisplayNameQuery, RobloxValidateDisplayNameQuerySchema, type RobloxValidateUserDisplayNameQuery, RobloxValidateUserDisplayNameQuerySchema, type RobloxViewerKey, type RobloxWithThumbnail, VigorRoblox, vigorRoblox as default, isRobloxError, robloxCacheKey, robloxDnrRules, toRobloxCreator, vigorRoblox };
+export { RobloxAgeBracket, RobloxAgeBracketSchema, type RobloxApiError, RobloxArrayResponseSchema, type RobloxAssetId, RobloxAssetIdSchema, RobloxAuthApi, type RobloxAuthenticatedUser, RobloxAuthenticatedUserSchema, type RobloxAvatarThumbnailOptions, type RobloxBadge, type RobloxBadgeAward, RobloxBadgeAwardSchema, type RobloxBadgeAwardStatus, RobloxBadgeAwardsResponseSchema, type RobloxBadgeIconOptions, type RobloxBadgeId, RobloxBadgeIdSchema, type RobloxBadgeMetadata, RobloxBadgeMetadataSchema, type RobloxBadgePageQuery, RobloxBadgePageSchema, RobloxBadgeSchema, type RobloxBadgeStatistics, RobloxBadgeStatisticsSchema, RobloxBadgesApi, type RobloxBadgesCacheable, type RobloxBirthDay, RobloxBirthDaySchema, type RobloxBirthMonth, RobloxBirthMonthSchema, type RobloxBirthYear, RobloxBirthYearSchema, type RobloxBirthdate, RobloxBirthdateSchema, type RobloxBlockStatus, RobloxBlockStatusSchema, RobloxBlockStatusesResponseSchema, type RobloxBundleId, RobloxBundleIdSchema, type RobloxCacheEntry, type RobloxCacheInfo, RobloxCacheStage, type RobloxCacheStore, type RobloxCacheValue, type RobloxCacheValues, type RobloxCachedServerPage, type RobloxCanTrade, RobloxCanTradeSchema, type RobloxCaptchaStatus, RobloxCaptchaStatusSchema, type RobloxCaptchaTokenRequest, RobloxChatApi, type RobloxChatCacheable, type RobloxChatConversation, type RobloxChatConversationPage, RobloxChatConversationPageRawSchema, type RobloxChatConversationResult, RobloxChatConversationResultSchema, RobloxChatConversationResultsResponseSchema, RobloxChatConversationSchema, RobloxChatConversationsResponseSchema, type RobloxChatMessage, type RobloxChatMessageId, RobloxChatMessageIdSchema, type RobloxChatMessagePage, RobloxChatMessagePageRawSchema, RobloxChatMessageSchema, type RobloxChatMetadata, RobloxChatMetadataSchema, type RobloxChatModerationStatus, RobloxChatModerationStatusSchema, type RobloxChatPageQuery, RobloxChatSendResponseSchema, type RobloxChatTimeoutRange, RobloxChatTimeoutRangeSchema, type RobloxChatUiSettings, RobloxChatUiSettingsSchema, type RobloxChatUnreadCounts, RobloxChatUnreadCountsSchema, type RobloxChatUserData, RobloxChatUserDataSchema, RobloxClient, type RobloxCommunityTier, RobloxCommunityTierSchema, type RobloxConversationId, RobloxConversationIdSchema, type RobloxCookie, type RobloxCookieRejectReason, type RobloxCookieRejectedHandler, RobloxCookieSchema, type RobloxCookieStore, RobloxCountResponseSchema, type RobloxCreateBadgeRequest, type RobloxCreateConversationRequest, type RobloxCreateGroupKeywordsResponse, RobloxCreateGroupKeywordsResponseSchema, type RobloxCreateGroupRequest, type RobloxCreateGroupRoleRequest, type RobloxCreatePrivateServerRequest, type RobloxCreatedBadge, RobloxCreatedBadgeSchema, type RobloxCreator, RobloxCreatorSchema, type RobloxCreatorType, type RobloxCursor, RobloxCursorSchema, RobloxDefaultTtl, type RobloxDeveloperProductId, RobloxDeveloperProductIdSchema, type RobloxDnrOptions, type RobloxDnrRule, type RobloxEmptyResponse, RobloxEmptyResponseSchema, RobloxError, type RobloxErrorCode, type RobloxErrorData, RobloxErrorMessageFuncs, type RobloxErrorResponse, RobloxErrorResponseSchema, type RobloxErrors, type RobloxExtensionServices, RobloxExtensionStage, type RobloxFavoriteGame, type RobloxFavoriteGamePage, RobloxFavoriteGamePageSchema, RobloxFavoriteGameSchema, RobloxFiatPurchaseDataSchema, type RobloxFindUsersOptions, type RobloxFollowPage, type RobloxFollowPageQuery, RobloxFollowPageSchema, RobloxFollowingExistsResponseSchema, type RobloxFollowingStatus, RobloxFollowingStatusSchema, RobloxFriendListResponseSchema, type RobloxFriendPage, RobloxFriendPageRawSchema, type RobloxFriendPresence, RobloxFriendPresenceSchema, type RobloxFriendRequest, type RobloxFriendRequestPage, RobloxFriendRequestPageSchema, RobloxFriendRequestSchema, type RobloxFriendRequestsQuery, type RobloxFriendSearchQuery, type RobloxFriendStatus, RobloxFriendStatusSchema, RobloxFriendStatusesResponseSchema, RobloxFriendsApi, type RobloxFriendsCacheable, RobloxFriendsGroupsResponseSchema, type RobloxFriendsMetadata, RobloxFriendsMetadataSchema, type RobloxGame, type RobloxGameCreator, RobloxGameCreatorSchema, type RobloxGameFavoriteCount, type RobloxGameFollowStatus, RobloxGameFollowStatusRawSchema, type RobloxGameInfo, type RobloxGameListQuery, type RobloxGameMedia, RobloxGameMediaResponseSchema, RobloxGameMediaSchema, type RobloxGamePassId, RobloxGamePassIdSchema, type RobloxGamePlayability, RobloxGamePlayabilitySchema, type RobloxGameProduct, RobloxGameProductSchema, RobloxGameProductsResponseSchema, type RobloxGameRecommendations, RobloxGameRecommendationsSchema, RobloxGameSchema, type RobloxGameSocialLink, RobloxGameSocialLinkSchema, RobloxGameSocialLinksResponseSchema, type RobloxGameSummary, type RobloxGameSummaryPage, RobloxGameSummaryPageSchema, RobloxGameSummarySchema, type RobloxGameThumbnailId, RobloxGameThumbnailIdSchema, type RobloxGameVotes, RobloxGameVotesResponseSchema, RobloxGameVotesSchema, RobloxGamesApi, type RobloxGamesCacheable, RobloxGamesResponseSchema, RobloxGender, RobloxGenderSchema, type RobloxGeolocator, type RobloxGetServersOptions, type RobloxGroup, type RobloxGroupAuditActionType, RobloxGroupAuditActionTypes, type RobloxGroupAuditLogItem, RobloxGroupAuditLogItemSchema, type RobloxGroupAuditLogPage, RobloxGroupAuditLogPageSchema, type RobloxGroupAuditLogQuery, type RobloxGroupBan, type RobloxGroupBanPage, RobloxGroupBanPageSchema, RobloxGroupBanSchema, type RobloxGroupBasic, RobloxGroupBasicSchema, type RobloxGroupConfiguration, type RobloxGroupConfigurationMetadata, RobloxGroupConfigurationMetadataSchema, RobloxGroupConfigurationSchema, type RobloxGroupDetail, type RobloxGroupDetailPartial, RobloxGroupDetailPartialSchema, RobloxGroupDetailSchema, type RobloxGroupEmoteSet, RobloxGroupEmoteSetsResponseSchema, type RobloxGroupEventId, RobloxGroupEventIdSchema, type RobloxGroupFeatureFreeze, RobloxGroupFeatureFreezesResponseSchema, type RobloxGroupFeaturedEvent, RobloxGroupFeaturedEventSchema, type RobloxGroupFeatures, RobloxGroupFeaturesSchema, type RobloxGroupIconOptions, type RobloxGroupId, RobloxGroupIdSchema, type RobloxGroupJoinRequest, type RobloxGroupJoinRequestPage, RobloxGroupJoinRequestPageSchema, RobloxGroupJoinRequestSchema, type RobloxGroupKeyword, type RobloxGroupKeywordId, RobloxGroupKeywordIdSchema, type RobloxGroupKeywordPage, RobloxGroupKeywordPageSchema, RobloxGroupKeywordSchema, RobloxGroupLookupResponseSchema, type RobloxGroupMember, type RobloxGroupMemberPage, RobloxGroupMemberPageSchema, RobloxGroupMemberSchema, type RobloxGroupMembership, type RobloxGroupMembershipDetail, RobloxGroupMembershipDetailSchema, RobloxGroupMembershipSchema, type RobloxGroupNameHistoryPage, RobloxGroupNameHistoryPageSchema, type RobloxGroupNotificationPreference, RobloxGroupNotificationPreferenceSchema, type RobloxGroupPageQuery, type RobloxGroupPayout, type RobloxGroupPayoutRecipient, type RobloxGroupPayoutRestriction, RobloxGroupPayoutRestrictionSchema, RobloxGroupPayoutsResponseSchema, type RobloxGroupPermissions, RobloxGroupPermissionsSchema, RobloxGroupPoliciesResponseSchema, type RobloxGroupRecurringPayoutRecipient, type RobloxGroupRelationshipType, type RobloxGroupRelationships, type RobloxGroupRelationshipsQuery, RobloxGroupRelationshipsSchema, type RobloxGroupRole, type RobloxGroupRoleDetail, RobloxGroupRoleDetailSchema, RobloxGroupRoleDetailsResponseSchema, type RobloxGroupRoleId, RobloxGroupRoleIdSchema, type RobloxGroupRolePermissions, RobloxGroupRolePermissionsResponseSchema, RobloxGroupRolePermissionsSchema, RobloxGroupRoleSchema, RobloxGroupRolesResponseSchema, RobloxGroupSchema, type RobloxGroupSearchItem, RobloxGroupSearchItemSchema, type RobloxGroupSearchMetadata, RobloxGroupSearchMetadataSchema, type RobloxGroupSearchPage, RobloxGroupSearchPageSchema, type RobloxGroupSearchQuery, type RobloxGroupSettings, RobloxGroupSettingsSchema, type RobloxGroupShout, RobloxGroupShoutSchema, type RobloxGroupSocialLink, type RobloxGroupSocialLinkId, RobloxGroupSocialLinkIdSchema, type RobloxGroupSocialLinkRequest, RobloxGroupSocialLinkSchema, type RobloxGroupSocialLinkType, RobloxGroupSocialLinksResponseSchema, type RobloxGroupTierEvaluation, RobloxGroupTierEvaluationSchema, type RobloxGroupUser, type RobloxGroupUserPage, RobloxGroupUserPageSchema, RobloxGroupUserSchema, RobloxGroupsApi, type RobloxGroupsCacheable, type RobloxGroupsMetadata, RobloxGroupsMetadataSchema, RobloxGroupsResponseSchema, type RobloxIpAddress, RobloxIpAddressSchema, type RobloxItemError, type RobloxJobId, RobloxJobIdSchema, type RobloxJoinGroupRequest, type RobloxJoinResponse, RobloxJoinResponseSchema, RobloxJoinStatus, RobloxMemoryCache, RobloxMemoryCookies, type RobloxMode, type RobloxModeStage, type RobloxMyPrivateServerPage, RobloxMyPrivateServerPageSchema, type RobloxMyPrivateServersQuery, type RobloxNodeServices, RobloxNodeStage, type RobloxOnlineFriend, RobloxOnlineFriendSchema, RobloxOnlineFriendsResponseSchema, RobloxOptionsStage, type RobloxOutfitId, RobloxOutfitIdSchema, type RobloxPageLimit, RobloxPageLimitSchema, RobloxPageResponseSchema, type RobloxPinnedClient, type RobloxPlaceDetails, RobloxPlaceDetailsSchema, type RobloxPlaceId, RobloxPlaceIdSchema, RobloxPresenceApi, type RobloxPresenceCacheable, RobloxPresenceType, RobloxPresenceTypeSchema, type RobloxPrimaryGroup, RobloxPrimaryGroupResponseSchema, type RobloxPrivateServer, type RobloxPrivateServerDetail, RobloxPrivateServerDetailSchema, type RobloxPrivateServerId, RobloxPrivateServerIdSchema, type RobloxPrivateServerInvite, RobloxPrivateServerInviteSchema, type RobloxPrivateServerPage, type RobloxPrivateServerPageQuery, RobloxPrivateServerPageRawSchema, type RobloxPrivateServerPermissions, RobloxPrivateServerPermissionsSchema, RobloxPrivateServerRawSchema, type RobloxPrivateServerSubscription, RobloxPrivateServerSubscriptionSchema, type RobloxProfileAbout, RobloxProfileAboutSchema, type RobloxProfileAction, RobloxProfileActionSchema, type RobloxProfileActions, RobloxProfileActionsSchema, type RobloxRateLimitState, type RobloxRateLimitStore, type RobloxRecommendationsQuery, type RobloxRecommendedGame, RobloxRecommendedGameSchema, type RobloxRenameConversationRequest, type RobloxRetryOptions, type RobloxSendMessageRequest, type RobloxServer, type RobloxServerAddress, type RobloxServerAddressTarget, type RobloxServerHeadshotOptions, type RobloxServerInfo, type RobloxServerLocation, type RobloxServerPage, type RobloxServerPageQuery, RobloxServerPageRawSchema, type RobloxServerPlayer, RobloxServerPlayerRawSchema, type RobloxServerPlayerUser, RobloxServerRawSchema, type RobloxServerType, RobloxServerTypeSchema, type RobloxSetBirthdateRequest, RobloxSetBirthdateRequestSchema, type RobloxSetDescriptionRequest, RobloxSetDescriptionRequestSchema, type RobloxSetDisplayNameRequest, RobloxSetDisplayNameRequestSchema, type RobloxSetGenderRequest, RobloxSetGenderRequestSchema, type RobloxSortOrder, RobloxSortOrderSchema, type RobloxThumbnail, RobloxThumbnailBatchItemSchema, RobloxThumbnailBatchResponseSchema, type RobloxThumbnailGetOptions, type RobloxThumbnailReturnPolicy, RobloxThumbnailReturnPolicySchema, RobloxThumbnailSchema, type RobloxThumbnailSize, RobloxThumbnailSizes, type RobloxThumbnailState, RobloxThumbnailStateSchema, type RobloxThumbnailTarget, type RobloxThumbnailTargetIdOf, type RobloxThumbnailType, RobloxThumbnailsApi, type RobloxThumbnailsCacheable, RobloxThumbnailsResponseSchema, RobloxTradesApi, type RobloxTradesCacheable, type RobloxTrustedFriendRequestPage, RobloxTrustedFriendRequestPageSchema, type RobloxTrustedFriendRequestsQuery, type RobloxTtl, type RobloxUniverseBadgesQuery, type RobloxUniverseId, RobloxUniverseIdSchema, type RobloxUniverseThumbnails, type RobloxUniverseThumbnailsQuery, RobloxUniverseThumbnailsResponseSchema, RobloxUniverseThumbnailsSchema, type RobloxUpdateBadgeRequest, type RobloxUpdateGroupRoleRequest, type RobloxUpdateGroupSettingsRequest, type RobloxUpdatePrivateServerPermissionsRequest, type RobloxUpdatePrivateServerRequest, type RobloxUpdatePrivateServerSubscriptionRequest, type RobloxUser, type RobloxUserAgeBracket, RobloxUserAgeBracketSchema, type RobloxUserBadge, RobloxUserBadgePageSchema, RobloxUserBadgeSchema, type RobloxUserByName, RobloxUserByNameSchema, type RobloxUserCountryCode, RobloxUserCountryCodeSchema, type RobloxUserDescription, RobloxUserDescriptionSchema, type RobloxUserDetail, RobloxUserDetailSchema, type RobloxUserDisplayname, RobloxUserDisplaynameSchema, type RobloxUserFriends, type RobloxUserGameVote, RobloxUserGameVoteSchema, type RobloxUserGender, RobloxUserGenderSchema, type RobloxUserGroupRole, RobloxUserGroupRoleV1Schema, RobloxUserGroupRoleV2Schema, RobloxUserGroupRolesV1ResponseSchema, RobloxUserGroupRolesV2ResponseSchema, type RobloxUserGroups, type RobloxUserId, RobloxUserIdSchema, type RobloxUserName, RobloxUserNameSchema, type RobloxUserPresence, RobloxUserPresenceSchema, type RobloxUserPresencesResponse, RobloxUserPresencesResponseSchema, type RobloxUserRoles, RobloxUserRolesSchema, RobloxUserSchema, type RobloxUserSearchQuery, RobloxUserSearchQuerySchema, type RobloxUserSearchResponse, RobloxUserSearchResponseSchema, type RobloxUserSearchResult, RobloxUserSearchResultSchema, type RobloxUserServer, type RobloxUsernameHistoryEntry, RobloxUsernameHistoryEntrySchema, type RobloxUsernameHistoryQuery, RobloxUsernameHistoryQuerySchema, type RobloxUsernameHistoryResponse, RobloxUsernameHistoryResponseSchema, RobloxUsersApi, type RobloxUsersByNameRequest, RobloxUsersByNameRequestSchema, type RobloxUsersByNameResponse, RobloxUsersByNameResponseSchema, type RobloxUsersCacheable, type RobloxUsersRequest, RobloxUsersRequestSchema, type RobloxUsersResponse, RobloxUsersResponseSchema, type RobloxValidateDisplayNameQuery, RobloxValidateDisplayNameQuerySchema, type RobloxValidateUserDisplayNameQuery, RobloxValidateUserDisplayNameQuerySchema, type RobloxViewerKey, type RobloxWithThumbnail, VigorRoblox, vigorRoblox as default, isRobloxError, robloxCacheKey, robloxDnrRules, toRobloxCreator, vigorRoblox };

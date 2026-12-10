@@ -196,13 +196,14 @@ data[0].location?.countryCode   // typed from your callback
 | Method | Description |
 | --- | --- |
 | `getUsers(ids, { excludeBannedUsers?, thumbnail? })` | Name, display name, verified badge. Batched across three endpoints (200 per request on the fastest). |
-| `getUserDetails(ids, { thumbnail? })` | Adds description, join date and ban status. One request per user, 30 per minute. |
+| `getUserDetails(ids, { thumbnail? })` | Adds join date and ban status. One request per user, 30 per minute. No description: Roblox stopped sending it, use `getProfileAbout`. |
 | `getUsersByNames(names, { excludeBannedUsers?, thumbnail? })` | Resolves current or previous usernames, case-insensitive. |
 | `searchUsers(query)`, `getUsernameHistory(id, query)` | Paged. |
 | `getAuthenticated()`, `getAgeBracket()`, `getCountryCode()`, `getRoles()` | The signed-in account. |
 | `getBirthdate()`, `setBirthdate()`, `getDescription()`, `setDescription()`, `getGender()`, `setGender()` | Account settings. |
 | `validateDisplayName()`, `validateUserDisplayName()`, `setDisplayName()` | Display names. |
 | `getProfileActions(userId)` | The header buttons and "…" menu items roblox.com shows the requesting account on that profile (`profile-platform-api`). Not cached. |
+| `getProfileAbout(userId)` | Name, description and join date from the profile page's `About` component (`profile-platform-api`). Needs a signed-in account, otherwise `null`. Not cached. |
 
 `thumbnail: true` attaches a 150×150 PNG headshot to each user. Pass an object to pick the type and size, for example `{ type: "Avatar", size: "420x420" }`.
 
@@ -301,9 +302,9 @@ Management methods need the matching group permission and fail with `403` otherw
 
 ### `chat`
 
-`listConversations`, `getConversations`, `searchConversations`, `getMessages`, `searchMessages`, `getUnreadCounts`, `getMetadata`, `sendMessages`, `markRead`, `setTyping`, `createConversations`, `renameConversations`, `addUsers`, `removeUsers`.
+`listConversations`, `getConversations`, `searchConversations`, `getMessages`, `searchMessages`, `getUnreadCounts`, `getMetadata`, `getModerationStatus`, `getUiSettings`, `sendMessages`, `markRead`, `setTyping`, `createConversations`, `renameConversations`, `addUsers`, `removeUsers`.
 
-These use Roblox's `platform-chat-api`, which is undocumented and may change without notice. Accounts without chat access (see `getMetadata().isChatUserMessagesEnabled`) get `403 chat_disabled_for_user` when sending.
+These use Roblox's `platform-chat-api` (and `getUiSettings` the web chat's `guac-v2` settings bundle), which is undocumented and may change without notice. Accounts without chat access (see `getMetadata().isChatUserMessagesEnabled`) get `403 chat_disabled_for_user` when sending.
 
 `listConversations` may include friends you have never chatted with (`source: "friends"`, `id: null`). To message one, create the conversation first with `createConversations([{ type: "one_to_one", userId }])`.
 

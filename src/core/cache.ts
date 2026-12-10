@@ -1,7 +1,7 @@
 import type { RobloxBadgeId, RobloxConversationId, RobloxGroupId, RobloxPrivateServerId, RobloxJobId, RobloxPlaceId, RobloxUniverseId } from "@/types/common"
 import type {
     RobloxUserId, RobloxUserDetail, RobloxUser, RobloxUserByName, RobloxUsernameHistoryQuery, RobloxUsernameHistoryResponse,
-    RobloxUserSearchQuery, RobloxUserSearchResponse, RobloxProfileActions, RobloxAuthenticatedUser, RobloxAgeBracket, RobloxUserCountryCode,
+    RobloxUserSearchQuery, RobloxUserSearchResponse, RobloxProfileActions, RobloxProfileAbout, RobloxAuthenticatedUser, RobloxAgeBracket, RobloxUserCountryCode,
     RobloxUserRoles, RobloxBirthdate, RobloxUserDescription, RobloxUserGender,
 } from "@/types/users"
 import type { RobloxThumbnail, RobloxThumbnailTarget, RobloxUniverseThumbnails, RobloxUniverseThumbnailsQuery } from "@/types/thumbnails"
@@ -21,7 +21,7 @@ import type {
 import type * as z from "zod"
 import type { RobloxCanTrade } from "@/types/trades"
 import type {
-    RobloxChatConversation, RobloxChatConversationPage, RobloxChatMessagePage, RobloxChatMetadata, RobloxChatPageQuery, RobloxChatUnreadCounts,
+    RobloxChatConversation, RobloxChatConversationPage, RobloxChatMessagePage, RobloxChatMetadata, RobloxChatUiSettings, RobloxChatPageQuery, RobloxChatUnreadCounts,
 } from "@/types/chat"
 import type {
     RobloxBadge, RobloxBadgeMetadata, RobloxBadgePageQuery, RobloxUniverseBadgesQuery, RobloxBadgePageSchema, RobloxUserBadgePageSchema,
@@ -61,6 +61,7 @@ export type RobloxCacheEntry =
     | Entry<"users", "getUsernameHistory", { userId: RobloxUserId, query: RobloxUsernameHistoryQuery }, RobloxUsernameHistoryResponse>
     | Entry<"users", "searchUsers", { query: RobloxUserSearchQuery }, RobloxUserSearchResponse>
     | Entry<"users", "getProfileActions", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxProfileActions>
+    | Entry<"users", "getProfileAbout", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxProfileAbout | null>
     | Entry<"users", "getAuthenticated", { viewer: RobloxViewerKey }, RobloxAuthenticatedUser>
     | Entry<"users", "getAgeBracket", { viewer: RobloxViewerKey }, RobloxAgeBracket>
     | Entry<"users", "getCountryCode", { viewer: RobloxViewerKey }, RobloxUserCountryCode["countryCode"]>
@@ -171,6 +172,7 @@ export type RobloxCacheEntry =
     | Entry<"chat", "searchMessages", { viewer: RobloxViewerKey, conversationId: RobloxConversationId, query: string, page: RobloxChatPageQuery }, RobloxChatMessagePage>
     | Entry<"chat", "getUnreadCounts", { viewer: RobloxViewerKey }, RobloxChatUnreadCounts>
     | Entry<"chat", "getMetadata", { viewer: RobloxViewerKey }, RobloxChatMetadata>
+    | Entry<"chat", "getUiSettings", { viewer: RobloxViewerKey }, RobloxChatUiSettings>
     // trades
     | Entry<"trades", "canTradeWith", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxCanTrade>
     // badges — 받은 날짜는 받은 배지만 저장한다 (받지 않은 상태는 곧 바뀔 수 있다)

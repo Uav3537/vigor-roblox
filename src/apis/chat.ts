@@ -10,7 +10,11 @@ import {
     RobloxChatConversationsResponseSchema,
     RobloxChatMessagePageRawSchema,
     RobloxChatMetadataSchema,
+    RobloxChatModerationStatusSchema,
+    type RobloxChatModerationStatus,
+    type RobloxChatTimeoutRange,
     RobloxChatSendResponseSchema,
+    RobloxChatUiSettingsSchema,
     RobloxChatUnreadCountsSchema,
     type RobloxChatConversation,
     type RobloxChatConversationPage,
@@ -27,13 +31,21 @@ import * as z from "zod"
 
 /** `.ttl({ chat: { ... } })`로 캐시할 수 있는 메서드. 전부 요청 계정 기준이라 기본으로는 캐시하지 않는다. */
 export type RobloxChatCacheable =
-    | "getConversations" | "listConversations" | "searchConversations" | "getMessages" | "searchMessages" | "getUnreadCounts" | "getMetadata"
+    | "getConversations" | "listConversations" | "searchConversations" | "getMessages" | "searchMessages" | "getUnreadCounts" | "getMetadata" | "getUiSettings"
 
 const ORIGIN = "https://apis.roblox.com"
 const BASE = ["platform-chat-api", "v1"] as const
 
 /** get-conversations 한 번에 넣을 수 있는 최대 개수 (26부터 400 "batch request size is too large") */
 const CONVERSATION_BATCH_LIMIT = 25
+
+/** get-chat-moderation-statuses ids per request (what the roblox.com web chat sends) */
+const MODERATION_BATCH_LIMIT = 10
+
+function timeoutEnd(range: RobloxChatTimeoutRange | null) {
+    const end = range?.end_time ? new Date(range.end_time).getTime() : NaN
+    return Number.isNaN(end) ? -Infinity : end
+}
 
 
 /**
@@ -93,7 +105,7 @@ export class RobloxChatApi {
     async listConversations(query: RobloxChatPageQuery = {}): Promise<RobloxChatConversationPage> {
         await this.viewer()
         return cachedByViewer(this.config, viewer => ({ service: "chat", method: "listConversations", viewer, query }), this.ttl("listConversations"), async (): Promise<RobloxChatConversationPage> => {
-            const params: Record<string, string | number | boolean> = { page_size: query.pageSize ?? 20, include_user_data: true }
+            const params: Record<string, string | number | boolean> = { pageSize: query.pageSize ?? 20, include_user_data: true }
             if (query.cursor) params.cursor = query.cursor
             const res = await this.http()
                 .path("append", ...BASE, "get-user-conversations")
@@ -165,6 +177,42 @@ export class RobloxChatApi {
             .path("append", ...BASE, "metadata")
             .middlewares(validate(RobloxChatMetadataSchema))
             .request())
+    }
+
+    /** GET guac-v2/v1/bundles/chat-ui — the web chat's UI settings and feature flags. No account needed */
+    getUiSettings() {
+        return cachedByViewer(this.config, viewer => ({ service: "chat", method: "getUiSettings", viewer }), this.ttl("getUiSettings"), () => this.http()
+            .path("append", "guac-v2", "v1", "bundles", "chat-ui")
+            .middlewares(validate(RobloxChatUiSettingsSchema))
+            .request())
+    }
+
+    /**
+     * POST get-chat-moderation-statuses — the requesting account's chat timeouts: the account-wide one and
+     * those in the given conversations. Sent 10 ids per request like the web chat; the account-wide
+     * timeout is the one ending last. Not cached: a timeout can start at any moment.
+     */
+    async getModerationStatus(conversationIds: readonly RobloxConversationId[] = []): Promise<RobloxChatModerationStatus> {
+        await this.viewer()
+        const chunks: RobloxConversationId[][] = []
+        for (let i = 0; i < conversationIds.length; i += MODERATION_BATCH_LIMIT) chunks.push(conversationIds.slice(i, i + MODERATION_BATCH_LIMIT))
+        if (!chunks.length) chunks.push([])
+        const results = await Promise.all(chunks.map(ids => this.http()
+            .path("append", ...BASE, "get-chat-moderation-statuses")
+            .body("replace", { ids })
+            .middlewares(validate(RobloxChatModerationStatusSchema))
+            .request()))
+        let user: RobloxChatTimeoutRange | null = null
+        const conversations: RobloxChatModerationStatus["conversation_timeout_ranges"] = []
+        for (const res of results) {
+            const range = res.user_timeout_range ?? null
+            if (range && (!user || timeoutEnd(range) > timeoutEnd(user))) user = range
+            for (const c of res.conversation_timeout_ranges ?? []) {
+                if (c.id == null || String(c.id) === "") continue
+                conversations.push({ id: String(c.id), timeout_range: c.timeout_range ?? null })
+            }
+        }
+        return { user_timeout_range: user, conversation_timeout_ranges: conversations }
     }
 
     // ── 쓰기 ───────────────────────────────────────────

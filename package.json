@@ -1,6 +1,6 @@
 {
   "name": "vigor-roblox",
-  "version": "6.6.0",
+  "version": "7.0.0",
   "description": "",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -34,7 +34,7 @@
   "author": "Uav1010",
   "license": "MIT",
   "dependencies": {
-    "vigor-fetch": "^6.0.0",
+    "vigor-fetch": "^6.2.0",
     "zod": "^4.4.3"
   },
   "sideEffects": false,

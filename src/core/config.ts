@@ -52,6 +52,7 @@ export const RobloxDefaultTtl = {
         searchUsers:        5 * SECOND,
         // 요청 계정 기준이다. 기본으로는 캐시하지 않는다
         getProfileActions:  0,
+        getProfileAbout:    0,
         getAuthenticated:   0,
         getAgeBracket:      0,
         getCountryCode:     0,
@@ -175,6 +176,7 @@ export const RobloxDefaultTtl = {
         searchMessages:      0,
         getUnreadCounts:     0,
         getMetadata:         0,
+        getUiSettings:       0,
     },
     trades: {
         canTradeWith: 0, // 요청 계정 기준

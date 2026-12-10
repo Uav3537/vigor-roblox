@@ -21,6 +21,7 @@ import {
     RobloxUsersResponseSchema,
     RobloxUserSchema,
     RobloxProfileActionsSchema,
+    RobloxProfileAboutSchema,
     type RobloxGender,
     type RobloxUser,
     type RobloxUserByName,
@@ -37,7 +38,7 @@ import {
 export type RobloxUsersCacheable =
     | "getUserDetails" | "getUsers" | "getUsersByNames" | "getUsernameHistory" | "searchUsers"
     // depend on the requesting account
-    | "getProfileActions" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender"
+    | "getProfileActions" | "getProfileAbout" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender"
 
 const ORIGIN = "https://users.roblox.com"
 const APIS = "https://apis.roblox.com"
@@ -270,6 +271,19 @@ export class RobloxUsersApi {
             .path("append", "profile-platform-api", "v1", "profiles", "get")
             .body("replace", { profileType: "User", profileId: String(userId), components: [{ component: "Actions" }] })
             .middlewares(validate(RobloxProfileActionsSchema))
+            .request())
+    }
+
+    /**
+     * POST apis /profile-platform-api/v1/profiles/get — the `About` component (name, description, join date).
+     * GET /v1/users/{userId} stopped sending `description`, so this is where the description now comes from.
+     * Needs a signed-in account: without one Roblox returns no component and this resolves to null.
+     */
+    getProfileAbout(userId: RobloxUserId) {
+        return cachedByViewer(this.config, viewer => ({ service: "users", method: "getProfileAbout", viewer, userId }), this.ttl("getProfileAbout"), () => this.apisHttp()
+            .path("append", "profile-platform-api", "v1", "profiles", "get")
+            .body("replace", { profileType: "User", profileId: String(userId), components: [{ component: "About" }] })
+            .middlewares(validate(RobloxProfileAboutSchema))
             .request())
     }
 

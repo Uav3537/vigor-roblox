@@ -116,12 +116,52 @@ export const RobloxChatMetadataSchema = z.looseObject({
     validMessageTypesWhiteList:          z.array(z.string()).nullish(),
 })
 
+/** A chat timeout. Times are ISO strings. The web chat ignores a range without `end_time` or ending before it starts */
+export const RobloxChatTimeoutRangeSchema = z.looseObject({
+    start_time:               z.string().nullish(),
+    end_time:                 z.string().nullish(),
+    /** The user must acknowledge the timeout notice; the web chat shows it even after `end_time` */
+    requires_acknowledgement: z.boolean().nullish(),
+})
+
+/** POST get-chat-moderation-statuses — the requesting account's chat timeouts (field names from the roblox.com web chat bundle, 2026-12) */
+export const RobloxChatModerationStatusSchema = z.object({
+    /** Timeout on the whole account, null if none */
+    user_timeout_range:          RobloxChatTimeoutRangeSchema.nullish(),
+    /** Timeouts in single conversations */
+    conversation_timeout_ranges: z.array(z.looseObject({
+        id:            z.union([z.string(), z.number()]).nullish(),
+        timeout_range: RobloxChatTimeoutRangeSchema.nullish(),
+    })).nullish(),
+})
+
+/**
+ * GET guac-v2/v1/bundles/chat-ui: UI settings and feature flags the roblox.com web chat reads.
+ * The `use*` values are rollout percentages (0-100). Keys change often, so unknown ones are kept.
+ * Works without signing in.
+ */
+export const RobloxChatUiSettingsSchema = z.looseObject({
+    usePaginatedFriends:        z.number().nullish(),
+    chatTimeoutsLearnMoreUrl:   z.string().nullish(),
+    useChatTimeouts:            z.number().nullish(),
+    useOneToOneOsaContextCards: z.number().nullish(),
+    isWebChatTcEnabled:         z.boolean().nullish(),
+    expandedChatEnabled:        z.boolean().nullish(),
+    useDurableReplayGapRefetch: z.boolean().nullish(),
+})
+
 export type RobloxChatMessage = z.infer<typeof RobloxChatMessageSchema>
 export type RobloxChatUserData = z.infer<typeof RobloxChatUserDataSchema>
 export type RobloxChatConversation = z.infer<typeof RobloxChatConversationSchema>
 export type RobloxChatConversationResult = z.infer<typeof RobloxChatConversationResultSchema>
 export type RobloxChatUnreadCounts = z.infer<typeof RobloxChatUnreadCountsSchema>
 export type RobloxChatMetadata = z.infer<typeof RobloxChatMetadataSchema>
+export type RobloxChatTimeoutRange = z.infer<typeof RobloxChatTimeoutRangeSchema>
+export type RobloxChatModerationStatus = {
+    user_timeout_range:          RobloxChatTimeoutRange | null
+    conversation_timeout_ranges: { id: string, timeout_range: RobloxChatTimeoutRange | null }[]
+}
+export type RobloxChatUiSettings = z.infer<typeof RobloxChatUiSettingsSchema>
 
 export type RobloxChatConversationPage = { conversations: RobloxChatConversation[], nextCursor: string | null }
 export type RobloxChatMessagePage = { messages: RobloxChatMessage[], nextCursor: string | null, previousCursor: string | null }
