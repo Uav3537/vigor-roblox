@@ -32,7 +32,7 @@
     "Roblox API SDK"
   ],
   "author": "Uav1010",
-  "license": "MIT",
+  "license": "MITNC-1.0",
   "dependencies": {
     "vigor-fetch": "^6.2.0",
     "zod": "^4.4.3"

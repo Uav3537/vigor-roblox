@@ -22,6 +22,7 @@ import {
     RobloxUserSchema,
     RobloxProfileActionsSchema,
     RobloxProfileAboutSchema,
+    RobloxTrustedFriendActionsSchema,
     type RobloxGender,
     type RobloxUser,
     type RobloxUserByName,
@@ -38,7 +39,7 @@ import {
 export type RobloxUsersCacheable =
     | "getUserDetails" | "getUsers" | "getUsersByNames" | "getUsernameHistory" | "searchUsers"
     // depend on the requesting account
-    | "getProfileActions" | "getProfileAbout" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender"
+    | "getProfileActions" | "getProfileAbout" | "getTrustedFriendAction" | "getAuthenticated" | "getAgeBracket" | "getCountryCode" | "getRoles" | "getBirthdate" | "getDescription" | "getGender"
 
 const ORIGIN = "https://users.roblox.com"
 const APIS = "https://apis.roblox.com"
@@ -284,6 +285,19 @@ export class RobloxUsersApi {
             .path("append", "profile-platform-api", "v1", "profiles", "get")
             .body("replace", { profileType: "User", profileId: String(userId), components: [{ component: "About" }] })
             .middlewares(validate(RobloxProfileAboutSchema))
+            .request())
+    }
+
+    /**
+     * POST apis /profile-platform-api/v1/profiles/get — the `TrustedFriendActions` component.
+     * Which trusted friend step the requesting account may take with this user. Ask before `friends.sendTrustedFriendRequest`
+     * or `friends.acceptTrustedFriendRequest`: some pairs need a parent's consent or an invite link instead.
+     */
+    getTrustedFriendAction(userId: RobloxUserId) {
+        return cachedByViewer(this.config, viewer => ({ service: "users", method: "getTrustedFriendAction", viewer, userId }), this.ttl("getTrustedFriendAction"), () => this.apisHttp()
+            .path("append", "profile-platform-api", "v1", "profiles", "get")
+            .body("replace", { profileType: "User", profileId: String(userId), components: [{ component: "TrustedFriendActions" }] })
+            .middlewares(validate(RobloxTrustedFriendActionsSchema))
             .request())
     }
 

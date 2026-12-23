@@ -10,8 +10,8 @@ export { RobloxCookieSchema, RobloxMemoryCookies, type RobloxCookie, type Roblox
 export type { RobloxRateLimitStore, RobloxRateLimitState } from "./core/ratelimit"
 export { RobloxDefaultTtl, type RobloxMode, type RobloxRetryOptions, type RobloxTtl } from "./core/config"
 export {
-    RobloxError, isRobloxError, RobloxErrorMessageFuncs,
-    type RobloxErrorCode, type RobloxErrorData, type RobloxErrors, type RobloxApiError, type RobloxItemError,
+    RobloxError, isRobloxError, getRobloxChallenge, RobloxErrorMessageFuncs,
+    type RobloxErrorCode, type RobloxErrorData, type RobloxErrors, type RobloxApiError, type RobloxItemError, type RobloxChallenge,
 } from "./core/error"
 export { robloxDnrRules, type RobloxDnrRule, type RobloxDnrOptions } from "./extension"
 export { RobloxUsersApi, type RobloxUsersCacheable } from "./apis/users"

@@ -53,6 +53,7 @@ export const RobloxDefaultTtl = {
         // 요청 계정 기준이다. 기본으로는 캐시하지 않는다
         getProfileActions:  0,
         getProfileAbout:    0,
+        getTrustedFriendAction: 0,
         getAuthenticated:   0,
         getAgeBracket:      0,
         getCountryCode:     0,
@@ -110,6 +111,7 @@ export const RobloxDefaultTtl = {
         getAreFriends:            0,
         getFollowingStatuses:     0,
         getBlockStatuses:         0,
+        getUserTags:              0,
         getOnlineFriends:         0,
         getInactiveFriends:       0,
         getFriendRequests:        0,

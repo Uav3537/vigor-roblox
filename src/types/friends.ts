@@ -123,6 +123,18 @@ export const RobloxBlockStatusSchema = z.object({
 
 export const RobloxBlockStatusesResponseSchema = z.object({ users: z.array(RobloxBlockStatusSchema) })
 
+/** POST contacts /v1/user/get-tags 의 항목. 별명이 없으면 비어 있거나 빠진다 */
+export const RobloxUserTagsResponseSchema = z.array(z.object({
+    targetUserId:  RobloxUserIdSchema,
+    targetUserTag: z.string().nullish(),
+}))
+
+/** POST contacts /v1/user/tag — "Moderated"면 필터에 걸려 저장되지 않았다 */
+export const RobloxSetUserTagStatusSchema = z.enum(["Success", "Moderated"])
+
+/** GET contacts /v1/user/tag/validate */
+export const RobloxUserTagStatusSchema = z.enum(["Success", "Moderated", "TooLong"])
+
 /** `FriendsPageMetadataResponse` */
 export const RobloxFriendsMetadataSchema = z.object({
     isFriendsFilterBarEnabled:          z.boolean().nullish(),
@@ -153,6 +165,10 @@ export type RobloxTrustedFriendRequestPage = z.infer<typeof RobloxTrustedFriendR
 export type RobloxFollowPage = z.infer<typeof RobloxFollowPageSchema>
 export type RobloxFollowingStatus = z.infer<typeof RobloxFollowingStatusSchema>
 export type RobloxBlockStatus = z.infer<typeof RobloxBlockStatusSchema>
+/** `tag`는 별명이 없으면 "" */
+export type RobloxUserTag = { userId: RobloxUserId, tag: string }
+export type RobloxSetUserTagStatus = z.infer<typeof RobloxSetUserTagStatusSchema>
+export type RobloxUserTagStatus = z.infer<typeof RobloxUserTagStatusSchema>
 export type RobloxFriendsMetadata = z.infer<typeof RobloxFriendsMetadataSchema>
 export type RobloxCaptchaStatus = z.infer<typeof RobloxCaptchaStatusSchema>
 export type RobloxFriendPage = { previousPageCursor: RobloxCursor | null, nextPageCursor: RobloxCursor | null, data: { id: RobloxUserId, hasVerifiedBadge: boolean | null }[] }

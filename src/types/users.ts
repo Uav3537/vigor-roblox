@@ -250,6 +250,29 @@ export const RobloxProfileAboutSchema = z.object({
     return { name: about.name, description: about.description ?? "", joinDateTime: about.joinDateTime }
 })
 
+/**
+ * The next trusted friend step Roblox offers the requesting account for a user, as roblox.com's dialog reads it.
+ * Kept as a string so a new key does not break parsing.
+ *
+ * Known keys:
+ * - "AddTrustedFriendDoubleOptin": `friends.sendTrustedFriendRequest`
+ * - "AcceptTrustedFriend": `friends.acceptTrustedFriendRequest`
+ * - "RemoveTrustedConnection": already trusted
+ * - "PendingTrustedConnection", "PendingIncomingTrustedConnection": nothing to do yet
+ * - "AddTrustedConnectionViaLink": only through an invite link (`friends.createTrustedFriendLink`)
+ * - "AcceptTrustedFriendViaLink", "AcceptTrustedFriendViaLinkWithVpcRecipient": opened from an invite link
+ * - "AddTrustedFriendWithVpc", "AcceptTrustedFriendWithVpcRecipient": needs a parent's consent, given in Roblox's own dialog
+ */
+export const RobloxTrustedFriendActionSchema = z.string()
+
+/** The `TrustedFriendActions` component of POST apis /profile-platform-api/v1/profiles/get. null when Roblox offers nothing */
+export const RobloxTrustedFriendActionsSchema = z.object({
+    components: z.object({
+        TrustedFriendActions: z.object({ action: RobloxTrustedFriendActionSchema.nullish() }).nullish(),
+    }).nullish(),
+}).transform(raw => raw.components?.TrustedFriendActions?.action ?? null)
+
+export type RobloxTrustedFriendAction = z.infer<typeof RobloxTrustedFriendActionSchema>
 export type RobloxProfileAbout = NonNullable<z.output<typeof RobloxProfileAboutSchema>>
 export type RobloxProfileAction = z.infer<typeof RobloxProfileActionSchema>
 export type RobloxProfileActions = z.output<typeof RobloxProfileActionsSchema>

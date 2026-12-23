@@ -18,7 +18,10 @@ import {
     RobloxFriendsMetadataSchema,
     RobloxFriendStatusesResponseSchema,
     RobloxOnlineFriendsResponseSchema,
+    RobloxSetUserTagStatusSchema,
     RobloxTrustedFriendRequestPageSchema,
+    RobloxUserTagsResponseSchema,
+    RobloxUserTagStatusSchema,
     type RobloxBlockStatus,
     type RobloxCaptchaTokenRequest,
     type RobloxFollowingStatus,
@@ -28,8 +31,11 @@ import {
     type RobloxFriendSearchQuery,
     type RobloxFriendStatus,
     type RobloxOnlineFriend,
+    type RobloxSetUserTagStatus,
     type RobloxTrustedFriendRequestsQuery,
     type RobloxUserFriends,
+    type RobloxUserTag,
+    type RobloxUserTagStatus,
 } from "@/types/friends"
 import type { RobloxAvatarThumbnailOptions, RobloxWithThumbnail } from "@/types/thumbnails"
 import type { RobloxUser, RobloxUserId } from "@/types/users"
@@ -39,7 +45,7 @@ import * as z from "zod"
 export type RobloxFriendsCacheable =
     | "getFriends" | "getFriendCounts" | "getFollowerCounts" | "getFollowingCounts" | "getFollowers" | "getFollowings" | "getMetadata"
     // depend on the requesting account
-    | "searchFriends" | "getFriendStatuses" | "getAreFriends" | "getFollowingStatuses" | "getBlockStatuses"
+    | "searchFriends" | "getFriendStatuses" | "getAreFriends" | "getFollowingStatuses" | "getBlockStatuses" | "getUserTags"
     | "getOnlineFriends" | "getInactiveFriends" | "getFriendRequests" | "getTrustedFriendRequests" | "getFriendRequestCount"
 
 const ORIGIN = "https://friends.roblox.com"
@@ -52,6 +58,8 @@ const FIND_PAGE_LIMIT = 50
 const MULTI_LIMIT = 100
 /** batch-check-reciprocal-block 한 요청에 넣는 id 개수. 웹은 한두 명씩 묻는다; 한도는 확인하지 않아 보수적으로 잡았다 */
 const BLOCK_CHECK_LIMIT = 50
+/** get-tags 한 요청에 넣는 id 개수. 너무 많으면 400 code 8이다; 한도는 확인하지 않아 보수적으로 잡았다 */
+const TAGS_LIMIT = 50
 
 
 /** 한도는 2026-10 실측 (IP 단위) */
@@ -116,6 +124,7 @@ export class RobloxFriendsApi {
     private readonly areFriends
     private readonly followings
     private readonly blocks
+    private readonly tags
     /** viewer → 인증된 내 id */
     private readonly me = new Map<string, Promise<RobloxUserId>>()
 
@@ -188,6 +197,19 @@ export class RobloxFriendsApi {
                 return targets.map(t => byId.get(t.userId) ?? null)
             },
         }], { browserTracker: true })
+        this.tags = new RobloxBatcher<Mine, string>(config, CONTACTS, [{
+            bucket: "contacts POST /v1/user/get-tags", limit: TAGS_LIMIT, group: t => String(t.me),
+            async send(http, targets, onHeaders) {
+                const res = await http()
+                    .path("append", "v1", "user", "get-tags")
+                    .body("replace", { targetUserIds: targets.map(t => t.userId) })
+                    .middlewares(captureHeaders(onHeaders))
+                    .middlewares(validate(RobloxUserTagsResponseSchema))
+                    .request()
+                const byId = new Map(res.map(t => [t.targetUserId, t.targetUserTag ?? ""]))
+                return targets.map(t => byId.get(t.userId) ?? "")
+            },
+        }])
     }
 
     private ttl(method: RobloxFriendsCacheable) {
@@ -321,6 +343,24 @@ export class RobloxFriendsApi {
         const me = await this.myId()
         const { values, errors } = await this.mine("getBlockStatuses", userIds, userId => this.blocks.load(`${me}:${userId}`, { me, userId }))
         return finish(found(values as (RobloxBlockStatus | null)[]), errors)
+    }
+
+    /** POST contacts /v1/user/get-tags — 내가 붙인 별명. 입력 순서이고, 별명이 없으면 `tag`가 ""다 */
+    async getUserTags(userIds: readonly RobloxUserId[]): Promise<RobloxUserTag[]> {
+        if (userIds.length === 0) return []
+        const me = await this.myId()
+        const { values, errors } = await this.mine("getUserTags", userIds, userId => this.tags.load(`${me}:${userId}`, { me, userId }))
+        return finish(found(userIds.map((userId, i) => values[i] === null ? null : { userId, tag: values[i] as string })), errors)
+    }
+
+    /** GET contacts /v1/user/tag/validate — 저장하지 않고 별명을 쓸 수 있는지만 본다 */
+    async validateUserTag(tag: string): Promise<RobloxUserTagStatus> {
+        const res = await this.contactsHttp()
+            .path("append", "v1", "user", "tag", "validate")
+            .query("append", { alias: tag })
+            .middlewares(validate(z.object({ status: RobloxUserTagStatusSchema })))
+            .request()
+        return res.status
     }
 
     /** GET /v1/users/{me}/friends/online — 지금 접속 중인 내 친구와 위치 */
@@ -457,13 +497,43 @@ export class RobloxFriendsApi {
         return res.link
     }
 
-    /** POST contacts /v1/user/tag — 친구 목록에서 그 유저 옆에 보이는 나만의 별명 */
-    async setUserTag(userId: RobloxUserId, tag: string): Promise<void> {
-        await this.contactsHttp()
+    // 아래 세 가지는 문서에 없다. roblox.com 프로필 화면이 부르는 것을 따랐다 (2026-12). 받은 요청을 거절하는 요청은 웹에도 없다.
+
+    /** POST /v1/users/{userId}/send-trusted-friend-request — 할 수 있는지는 `users.getTrustedFriendAction`으로 먼저 본다 */
+    async sendTrustedFriendRequest(userId: RobloxUserId): Promise<void> {
+        await this.http()
+            .path("append", "v1", "users", userId, "send-trusted-friend-request")
+            .body("replace", {})
+            .middlewares(validate(z.unknown()))
+            .request()
+    }
+
+    /** POST /v1/users/{userId}/accept-trusted-friend-request */
+    async acceptTrustedFriendRequest(userId: RobloxUserId): Promise<void> {
+        await this.http()
+            .path("append", "v1", "users", userId, "accept-trusted-friend-request")
+            .body("replace", {})
+            .middlewares(validate(z.unknown()))
+            .request()
+    }
+
+    /** POST /v1/users/{userId}/remove-trusted-friend — 신뢰만 풀고 친구는 남는다 */
+    async removeTrustedFriend(userId: RobloxUserId): Promise<void> {
+        await this.http()
+            .path("append", "v1", "users", userId, "remove-trusted-friend")
+            .body("replace", {})
+            .middlewares(validate(z.unknown()))
+            .request()
+    }
+
+    /** POST contacts /v1/user/tag — 친구 목록에서 그 유저 옆에 보이는 나만의 별명. "Moderated"면 저장되지 않았다 */
+    async setUserTag(userId: RobloxUserId, tag: string): Promise<RobloxSetUserTagStatus> {
+        const res = await this.contactsHttp()
             .path("append", "v1", "user", "tag")
             .body("replace", { targetUserId: userId, userTag: tag })
-            .middlewares(validate(z.object({ status: z.string() })))
+            .middlewares(validate(z.object({ status: RobloxSetUserTagStatusSchema })))
             .request()
+        return res.status
     }
 
     /** POST apis /user-blocking-api/v1/users/{userId}/block-user — 응답은 안내 문자열이다 */

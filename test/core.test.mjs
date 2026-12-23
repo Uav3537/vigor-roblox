@@ -2,7 +2,7 @@
 import { test, beforeEach } from "node:test"
 import { readFile } from "node:fs/promises"
 import assert from "node:assert/strict"
-import { vigorRoblox, robloxCacheKey, RobloxError, isRobloxError, RobloxMemoryCache, RobloxMemoryCookies, RobloxCookieSchema, RobloxIpAddressSchema, robloxDnrRules } from "../dist/index.js"
+import { vigorRoblox, robloxCacheKey, RobloxError, isRobloxError, getRobloxChallenge, RobloxMemoryCache, RobloxMemoryCookies, RobloxCookieSchema, RobloxIpAddressSchema, robloxDnrRules } from "../dist/index.js"
 
 /** path → (url, init) => { status, body, headers?, delay? } */
 let routes = {}
@@ -497,3 +497,47 @@ test("친구 서버 목록의 players(유저 id)를 버리지 않고, findUsers�
     assert.equal(found.jobId, server.id)
 })
 
+test("getUserTags는 한 요청으로 묶고, 별명이 없는 유저는 빈 문자열로 준다", async () => {
+    routes["GET users/v1/users/authenticated"] = () => ({ body: { id: 1, name: "me", displayName: "me" } })
+    routes["POST contacts/v1/user/get-tags"] = () => ({ body: [{ targetUserId: 3, targetUserTag: "buddy" }, { targetUserId: 2, targetUserTag: null }] })
+    const me = vigorRoblox.mode("node").as(RobloxCookieSchema.parse("c"))
+    assert.deepEqual(await me.friends.getUserTags([2, 3, 4]), [{ userId: 2, tag: "" }, { userId: 3, tag: "buddy" }, { userId: 4, tag: "" }])
+    assert.deepEqual(calls.filter(c => c.key === "POST contacts/v1/user/get-tags").map(c => c.body), [{ targetUserIds: [2, 3, 4] }])
+})
+
+test("별명 저장과 검증은 상태를 돌려준다", async () => {
+    routes["POST contacts/v1/user/tag"] = () => ({ body: { status: "Moderated" } })
+    routes["GET contacts/v1/user/tag/validate"] = url => ({ body: { status: url.searchParams.get("alias") === "a b" ? "Success" : "TooLong" } })
+    const me = vigorRoblox.mode("node").as(RobloxCookieSchema.parse("c"))
+    assert.equal(await me.friends.setUserTag(5, "bad"), "Moderated")
+    assert.equal(await me.friends.validateUserTag("a b"), "Success")
+    assert.equal(await me.friends.validateUserTag("long"), "TooLong")
+})
+
+test("신뢰하는 친구: 할 수 있는 동작을 읽고, 요청/수락/해제를 보낸다", async () => {
+    let components = { TrustedFriendActions: { action: "AddTrustedFriendDoubleOptin" } }
+    routes["POST apis/profile-platform-api/v1/profiles/get"] = () => ({ body: { components } })
+    const paths = ["send-trusted-friend-request", "accept-trusted-friend-request", "remove-trusted-friend"].map(p => `POST friends/v1/users/5/${p}`)
+    for (const path of paths) routes[path] = () => ({ body: {} })
+    const me = vigorRoblox.mode("node").as(RobloxCookieSchema.parse("c"))
+    assert.equal(await me.users.getTrustedFriendAction(5), "AddTrustedFriendDoubleOptin")
+    components = {}
+    assert.equal(await me.users.getTrustedFriendAction(5), null)
+    await me.friends.sendTrustedFriendRequest(5)
+    await me.friends.acceptTrustedFriendRequest(5)
+    await me.friends.removeTrustedFriend(5)
+    for (const path of paths) assert.equal(count(path), 1)
+})
+
+test("getRobloxChallenge는 챌린지 403만 골라낸다", async () => {
+    const me = vigorRoblox.mode("node").as(RobloxCookieSchema.parse("c"))
+    const fail = async response => {
+        routes["POST friends/v1/users/5/request-friendship"] = () => ({ status: 403, ...response })
+        return getRobloxChallenge(await me.friends.sendFriendRequest(5).then(() => null, e => e))
+    }
+    const body = message => ({ errors: [{ code: 0, message }] })
+    assert.deepEqual(await fail({ body: body("x"), headers: { "rblx-challenge-type": "captcha", "rblx-challenge-id": "id1" } }), { type: "captcha", id: "id1" })
+    assert.deepEqual(await fail({ body: body("Challenge is required to authorize the request") }), { type: null, id: null })
+    assert.equal(await fail({ body: body("Forbidden") }), null)
+    assert.equal(getRobloxChallenge(new Error("x")), null)
+})

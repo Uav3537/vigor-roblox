@@ -115,6 +115,23 @@ export function toRobloxError(error: unknown): RobloxError {
     return new RobloxError("UNKNOWN", {}, { cause: error })
 }
 
+/** The verification (captcha, two-step, ...) Roblox wants before it runs a request. `type` and `id` are null when the headers can't be read */
+export type RobloxChallenge = { type: string | null, id: string | null }
+
+/**
+ * The challenge a failed request was refused with, or null if it failed for another reason.
+ * In a browser the `rblx-challenge-*` headers are only readable when CORS exposes them, so the body's message counts too.
+ */
+export function getRobloxChallenge(error: unknown): RobloxChallenge | null {
+    return isRobloxError(error, "HTTP_FAILED", ({ data }) => {
+        if (data.status !== 403) return null
+        const type = data.response.headers.get("rblx-challenge-type")
+        const id = data.response.headers.get("rblx-challenge-id")
+        const required = type !== null || id !== null || data.robloxErrors.some(e => /challenge is required/i.test(e.message))
+        return required ? { type, id } : null
+    }) ?? null
+}
+
 /**
  * Wraps a service object so every method's error leaves as a `RobloxError`.
  * Only calls from outside go through the wrapper: methods still run with the real object as `this`,

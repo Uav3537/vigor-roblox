@@ -204,6 +204,7 @@ data[0].location?.countryCode   // typed from your callback
 | `validateDisplayName()`, `validateUserDisplayName()`, `setDisplayName()` | Display names. |
 | `getProfileActions(userId)` | The header buttons and "…" menu items roblox.com shows the requesting account on that profile (`profile-platform-api`). Not cached. |
 | `getProfileAbout(userId)` | Name, description and join date from the profile page's `About` component (`profile-platform-api`). Needs a signed-in account, otherwise `null`. Not cached. |
+| `getTrustedFriendAction(userId)` | The trusted friend step Roblox offers the requesting account for that user (`"AddTrustedFriendDoubleOptin"`, `"AcceptTrustedFriend"`, ...), or `null`. Check it before sending or accepting: some pairs need a parent's consent or an invite link. Not cached. |
 
 `thumbnail: true` attaches a 150×150 PNG headshot to each user. Pass an object to pick the type and size, for example `{ type: "Avatar", size: "420x420" }`.
 
@@ -250,8 +251,9 @@ gamejoin only answers requests whose `User-Agent` looks like the Roblox client. 
 | `getFriends(ids, { thumbnail? })` | Friend lists with names filled in from `users` (the friends API returns empty names). |
 | `getFriendCounts`, `getFollowerCounts`, `getFollowingCounts` | Counts. |
 | `getFollowers`, `getFollowings`, `searchFriends`, `getMetadata` | Paged lists and page metadata. |
-| `getFriendStatuses`, `getAreFriends`, `getFollowingStatuses`, `getBlockStatuses`, `getOnlineFriends`, `getInactiveFriends`, `getFriendRequests`, `getTrustedFriendRequests`, `getFriendRequestCount` | Relative to the requesting account. |
-| `sendFriendRequest`, `acceptFriendRequest`, `declineFriendRequest`, `declineAllFriendRequests`, `unfriend`, `follow`, `unfollow`, `block`, `unblock`, `setUserTag`, `createTrustedFriendLink` | Actions. Friend requests may require a captcha. |
+| `getFriendStatuses`, `getAreFriends`, `getFollowingStatuses`, `getBlockStatuses`, `getUserTags`, `getOnlineFriends`, `getInactiveFriends`, `getFriendRequests`, `getTrustedFriendRequests`, `getFriendRequestCount` | Relative to the requesting account. `getUserTags` gives the aliases it set (`""` for none). |
+| `validateUserTag(tag)` | Whether an alias would be accepted: `"Success"`, `"Moderated"` or `"TooLong"`. |
+| `sendFriendRequest`, `acceptFriendRequest`, `declineFriendRequest`, `declineAllFriendRequests`, `unfriend`, `follow`, `unfollow`, `block`, `unblock`, `setUserTag`, `createTrustedFriendLink`, `sendTrustedFriendRequest`, `acceptTrustedFriendRequest`, `removeTrustedFriend` | Actions. Friend requests may require a captcha (see [Challenges](#challenges)). `setUserTag` resolves to `"Moderated"` when the alias was filtered and not saved. |
 
 ### `auth`
 
@@ -441,6 +443,10 @@ try {
 ```
 
 `error.cause` is the first item's error. Items batched into the same HTTP request succeed or fail together. `thumbnails.getSettled(targets)` is a variant of `thumbnails.get` that never throws: results stay in the same positions as the targets, with `null` where a request failed.
+
+### Challenges
+
+Roblox refuses some requests with `403` until the account passes a verification. `getRobloxChallenge(error)` returns `{ type, id }` for those and `null` for any other failure. In a browser both can be `null` when Roblox's CORS headers don't expose them.
 
 ## License
 

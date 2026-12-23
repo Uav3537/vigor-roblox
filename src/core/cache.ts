@@ -1,7 +1,7 @@
 import type { RobloxBadgeId, RobloxConversationId, RobloxGroupId, RobloxPrivateServerId, RobloxJobId, RobloxPlaceId, RobloxUniverseId } from "@/types/common"
 import type {
     RobloxUserId, RobloxUserDetail, RobloxUser, RobloxUserByName, RobloxUsernameHistoryQuery, RobloxUsernameHistoryResponse,
-    RobloxUserSearchQuery, RobloxUserSearchResponse, RobloxProfileActions, RobloxProfileAbout, RobloxAuthenticatedUser, RobloxAgeBracket, RobloxUserCountryCode,
+    RobloxUserSearchQuery, RobloxUserSearchResponse, RobloxProfileActions, RobloxProfileAbout, RobloxTrustedFriendAction, RobloxAuthenticatedUser, RobloxAgeBracket, RobloxUserCountryCode,
     RobloxUserRoles, RobloxBirthdate, RobloxUserDescription, RobloxUserGender,
 } from "@/types/users"
 import type { RobloxThumbnail, RobloxThumbnailTarget, RobloxUniverseThumbnails, RobloxUniverseThumbnailsQuery } from "@/types/thumbnails"
@@ -62,6 +62,7 @@ export type RobloxCacheEntry =
     | Entry<"users", "searchUsers", { query: RobloxUserSearchQuery }, RobloxUserSearchResponse>
     | Entry<"users", "getProfileActions", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxProfileActions>
     | Entry<"users", "getProfileAbout", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxProfileAbout | null>
+    | Entry<"users", "getTrustedFriendAction", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxTrustedFriendAction | null>
     | Entry<"users", "getAuthenticated", { viewer: RobloxViewerKey }, RobloxAuthenticatedUser>
     | Entry<"users", "getAgeBracket", { viewer: RobloxViewerKey }, RobloxAgeBracket>
     | Entry<"users", "getCountryCode", { viewer: RobloxViewerKey }, RobloxUserCountryCode["countryCode"]>
@@ -119,6 +120,7 @@ export type RobloxCacheEntry =
     | Entry<"friends", "getAreFriends", { viewer: RobloxViewerKey, userId: RobloxUserId }, boolean>
     | Entry<"friends", "getFollowingStatuses", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxFollowingStatus>
     | Entry<"friends", "getBlockStatuses", { viewer: RobloxViewerKey, userId: RobloxUserId }, RobloxBlockStatus>
+    | Entry<"friends", "getUserTags", { viewer: RobloxViewerKey, userId: RobloxUserId }, string>
     | Entry<"friends", "getOnlineFriends", { viewer: RobloxViewerKey }, RobloxOnlineFriend[]>
     | Entry<"friends", "getInactiveFriends", { viewer: RobloxViewerKey }, RobloxUserId[]>
     | Entry<"friends", "getFriendRequests", { viewer: RobloxViewerKey, query: RobloxFriendRequestsQuery }, RobloxFriendRequestPage>
